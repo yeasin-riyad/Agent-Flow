@@ -15,6 +15,7 @@ import {
 import {
   SystemMessage,
   ToolMessage,
+  trimMessages
 } from "@langchain/core/messages";
 
 import { MongoDBSaver } from "@langchain/langgraph-checkpoint-mongodb";
@@ -63,6 +64,30 @@ const checkpointer = new MongoDBSaver({
   client: mongoClient,
   dbName: "langgraph",
 });
+
+const MAX_CONTEXT_TOKENS = 6000;
+
+const trimAgentMessages = async (messages) => {
+  return await trimMessages(messages, {
+    strategy: "last",
+    maxTokens: MAX_CONTEXT_TOKENS,
+
+    // Use the base ChatGroq model as token counter
+    tokenCounter: llm,
+
+    // Start with a complete user message
+    startOn: "human",
+
+    // Preserve a valid conversation boundary
+    endOn: ["human", "tool"],
+
+    // Do not partially truncate messages
+    allowPartial: false,
+
+    // Keep the system prompt
+    includeSystem: true,
+  });
+};
 
 // ==========================================
 // 4. TOOL NAME NORMALIZATION
@@ -310,16 +335,32 @@ export const createAgentGraph = async (agent, userId) => {
   // CHAT NODE
   // ========================================
 
-  const chatNode = async (state) => {
-    const response = await llmWithTools.invoke([
-      new SystemMessage(systemPrompt),
-      ...state.messages,
-    ]);
 
-    return {
-      messages: [response],
-    };
+
+const chatNode = async (state) => {
+  const systemMessage = new SystemMessage(
+    createSystemPrompt(agent, selectedTools)
+  );
+
+  // Include system prompt in token calculation
+  const messagesToSend = [
+    systemMessage,
+    ...state.messages,
+  ];
+
+  // Trim messages based on token budget
+  const trimmedMessages = await trimAgentMessages(
+    messagesToSend
+  );
+
+  const response = await llmWithTools.invoke(
+    trimmedMessages
+  );
+
+  return {
+    messages: [response],
   };
+};
 
   // ========================================
   // ROUTE AFTER CHAT

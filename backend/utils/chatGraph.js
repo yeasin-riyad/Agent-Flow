@@ -1,6 +1,11 @@
+
 import "dotenv/config";
 import { ChatGroq } from "@langchain/groq";
-import { StateGraph, MessagesAnnotation } from "@langchain/langgraph";
+import {
+  StateGraph,
+  MessagesAnnotation,
+} from "@langchain/langgraph";
+import { trimMessages } from "@langchain/core/messages";
 import { MongoDBSaver } from "@langchain/langgraph-checkpoint-mongodb";
 import { MongoClient } from "mongodb";
 
@@ -22,8 +27,25 @@ const checkpointer = new MongoDBSaver({
   dbName: "langgraph",
 });
 
+// Token-based message trimming
+const trimChatMessages = async (messages, maxTokens = 6000) => {
+  return await trimMessages(messages, {
+    strategy: "last",
+    maxTokens,
+    tokenCounter: llm,
+    startOn: "human",
+    allowPartial: false,
+  });
+};
+
 const chatNode = async (state) => {
-  const response = await llm.invoke(state.messages);
+  // Keep messages within the token budget
+  const trimmedMessages = await trimChatMessages(
+    state.messages,
+    6000
+  );
+
+  const response = await llm.invoke(trimmedMessages);
 
   return {
     messages: [response],
