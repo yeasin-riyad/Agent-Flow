@@ -1,12 +1,20 @@
 
 import jwt from "jsonwebtoken";
 import { google } from "googleapis";
+import crypto from "crypto";
 
 import {
   oauth2Client,
   scopes,
   createGoogleOAuthClient,
 } from "../config/googleOAuth.js";
+
+
+import {
+  instagramConfig,
+  instagramScopes,
+  INSTAGRAM_AUTH_URL,
+} from "../config/instagramOAuth.js";
 
 import Integration from "../models/Integration.js";
 import {
@@ -275,3 +283,81 @@ export const googleCallback = async (req, res) => {
     });
   }
 };
+
+// --------------------------------------------------
+// Connect Instagram
+// GET /api/integrations/instagram/connect
+// --------------------------------------------------
+
+export const connectInstagram = async (req, res) => {
+  try {
+    const userId = req.user?._id;
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized. Please login first.",
+      });
+    }
+
+    // Validate Instagram OAuth configuration
+    const {
+      appId,
+      redirectUri,
+    } = instagramConfig;
+
+    if (!appId || !redirectUri) {
+      throw new Error(
+        "Instagram App ID or Redirect URI is missing."
+      );
+    }
+
+    const stateSecret = process.env.JWT_SECRET;
+
+    if (!stateSecret) {
+      throw new Error("JWT_SECRET is missing.");
+    }
+
+    // Generate a secure random nonce
+    const nonce = crypto.randomUUID();
+
+    // Generate signed OAuth state
+    const state = jwt.sign(
+      {
+        userId: userId.toString(),
+        nonce,
+        purpose: "instagram_oauth",
+      },
+      stateSecret,
+      {
+        expiresIn: "10m",
+      }
+    );
+
+    // Build Instagram authorization URL
+    const params = new URLSearchParams({
+      client_id: appId,
+      redirect_uri: redirectUri,
+      response_type: "code",
+      scope: instagramScopes.join(","),
+      state,
+      enable_fb_login: "0",
+    });
+
+    const authUrl = `${INSTAGRAM_AUTH_URL}?${params.toString()}`;
+
+    return res.status(200).json({
+      success: true,
+      message: "Instagram authorization URL generated successfully.",
+      authUrl,
+    });
+  } catch (error) {
+    console.error("Connect Instagram Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to generate Instagram authorization URL.",
+    });
+  }
+};
+
