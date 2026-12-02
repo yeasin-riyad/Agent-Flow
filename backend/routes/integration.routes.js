@@ -4,17 +4,17 @@ import {
   connectGoogle,
   connectInstagram,
   disconnectGoogle,
+  disconnectInstagram,
   getIntegrations,
   googleCallback,
   instagramCallback,
 } from "../controllers/integration.controller.js";
-
-import isAuthenticated from "../middlewares/isAuthenticated.js";
+import { isAuthenticated } from "../middlewares/auth.middleware.js";
 
 const router = express.Router();
 
 router.get(
-  "/",
+  "/all",
   isAuthenticated,
   getIntegrations
 );
@@ -38,4 +38,9 @@ router.get(
 );
 
 router.delete("/google/disconnect", isAuthenticated, disconnectGoogle);
+router.delete(
+  "/instagram/disconnect/:integrationId",
+  isAuthenticated,
+  disconnectInstagram
+);
 export default router;

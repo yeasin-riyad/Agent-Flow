@@ -15,11 +15,11 @@ import {
   INSTAGRAM_AUTH_URL,
 } from "../config/instagramOAuth.js";
 
-import Integration from "../models/Integration.js";
 import {
   encryptToken,
   decryptToken
 } from "../utils/tokenEncryption.js";
+import Integration from "../models/integration.model.js";
 
 
 // --------------------------------------------------
@@ -831,6 +831,104 @@ export const disconnectGoogle = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to disconnect Google account.",
+    });
+  }
+};
+
+
+
+// Disconnect Instagram account
+export const disconnectInstagram = async (req, res) => {
+  try {
+    const userId = req.user?._id;
+    const { integrationId } = req.params;
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized. Please login first.",
+      });
+    }
+
+    if (!integrationId) {
+      return res.status(400).json({
+        success: false,
+        message: "Instagram integration ID is required.",
+      });
+    }
+
+    // Find Instagram integration belonging to the authenticated user
+    const instagramConnection = await Integration.findOne({
+      _id: integrationId,
+      userId,
+      provider: "instagram",
+      status: "connected",
+    }).select("+tokens.accessToken +tokens.refreshToken");
+
+    if (!instagramConnection) {
+      return res.status(404).json({
+        success: false,
+        message: "Instagram account not found or already disconnected.",
+      });
+    }
+
+    // Revoke Instagram access token
+    const encryptedToken = instagramConnection.tokens?.accessToken;
+
+    if (encryptedToken) {
+      try {
+        const accessToken = decryptToken(encryptedToken);
+
+        const appId = process.env.INSTAGRAM_APP_ID;
+        const appSecret = process.env.INSTAGRAM_APP_SECRET;
+
+        if (appId && appSecret) {
+          const appAccessToken = `${appId}|${appSecret}`;
+
+          const revokeUrl = new URL(
+            `https://graph.facebook.com/${process.env.META_GRAPH_API_VERSION || "v27.0"}/${appId}/permissions`
+          );
+
+          revokeUrl.searchParams.set("access_token", accessToken);
+          revokeUrl.searchParams.set("app_access_token", appAccessToken);
+
+          const revokeResponse = await fetch(revokeUrl, {
+            method: "DELETE",
+          });
+
+          const revokeData = await revokeResponse.json();
+
+          if (!revokeResponse.ok || revokeData.success === false) {
+            console.error(
+              "Instagram Token Revocation Failed:",
+              revokeData
+            );
+          }
+        }
+      } catch (revokeError) {
+        console.error("Instagram Token Revocation Error:", revokeError);
+      }
+    }
+
+    // Update integration status and remove stored tokens
+    instagramConnection.status = "revoked";
+
+    instagramConnection.tokens.accessToken = undefined;
+    instagramConnection.tokens.refreshToken = undefined;
+    instagramConnection.tokens.expiresAt = null;
+
+    await instagramConnection.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Instagram account disconnected successfully.",
+    });
+  } catch (error) {
+    console.error("Disconnect Instagram Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to disconnect Instagram account.",
     });
   }
 };
