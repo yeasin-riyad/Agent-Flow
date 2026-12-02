@@ -12,14 +12,15 @@ import {
 
 import {
   instagramConfig,
-  instagramScopes,
   INSTAGRAM_AUTH_URL,
 } from "../config/instagramOAuth.js";
 
 import Integration from "../models/Integration.js";
 import {
   encryptToken,
+  decryptToken
 } from "../utils/tokenEncryption.js";
+
 
 // --------------------------------------------------
 // Helpers
@@ -685,6 +686,151 @@ export const instagramCallback = async (req, res) => {
 
     return redirectToIntegrations({
       error: "instagram_auth_failed",
+    });
+  }
+};
+
+
+
+export const getIntegrations = async (req, res) => {
+  try {
+    const userId = req.user?._id;
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized. Please login first.",
+      });
+    }
+
+    const integrations = await Integration.find({
+      userId,
+      status: "connected",
+    })
+      .select("-tokens -__v")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    // Find Google integration
+    const googleConnection = integrations.find(
+      (integration) => integration.provider === "google"
+    );
+
+    // Find all Instagram integrations
+    const instagramConnections = integrations.filter(
+      (integration) => integration.provider === "instagram"
+    );
+
+    return res.status(200).json({
+      success: true,
+      integrations: {
+        gmail: {
+          connected:
+            googleConnection?.services?.includes("gmail") || false,
+          email: googleConnection?.account?.email || null,
+        },
+
+        google_calendar: {
+          connected:
+            googleConnection?.services?.includes("google_calendar") || false,
+          email: googleConnection?.account?.email || null,
+        },
+
+        instagram: {
+          connected: instagramConnections.length > 0,
+          accounts: instagramConnections.map((integration) => ({
+            integrationId: integration._id,
+            username: integration.account?.username || null,
+            displayName: integration.account?.displayName || null,
+            profilePicture: integration.account?.profilePicture || null,
+          })),
+        },
+      },
+    });
+  } catch (error) {
+    console.error("Get Integrations Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch integrations.",
+    });
+  }
+};
+
+
+// Disconnect Google integration
+export const disconnectGoogle = async (req, res) => {
+  try {
+    const userId = req.user?._id;
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized. Please login first.",
+      });
+    }
+
+    // Find the authenticated user's Google integration
+    const googleConnection = await Integration.findOne({
+      userId,
+      provider: "google",
+      status: "connected",
+    }).select("+tokens.accessToken +tokens.refreshToken");
+
+    if (!googleConnection) {
+      return res.status(404).json({
+        success: false,
+        message: "Google account is not connected.",
+      });
+    }
+
+    // Prefer refresh token because it can revoke the associated access token too
+    const encryptedToken =
+      googleConnection.tokens?.refreshToken ||
+      googleConnection.tokens?.accessToken;
+
+    if (encryptedToken) {
+      try {
+        const token = decryptToken(encryptedToken);
+
+        const response = await fetch(
+          "https://oauth2.googleapis.com/revoke",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/x-www-form-urlencoded",
+            },
+            body: new URLSearchParams({ token }),
+          }
+        );
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          console.error("Google Token Revocation Failed:", errorText);
+        }
+      } catch (revokeError) {
+        console.error("Google Token Revocation Error:", revokeError);
+      }
+    }
+
+    // Disconnect and remove stored credentials
+    googleConnection.status = "revoked";
+    googleConnection.tokens.accessToken = undefined;
+    googleConnection.tokens.refreshToken = undefined;
+    googleConnection.tokens.expiresAt = null;
+
+    await googleConnection.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Google account disconnected successfully.",
+    });
+  } catch (error) {
+    console.error("Disconnect Google Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to disconnect Google account.",
     });
   }
 };
