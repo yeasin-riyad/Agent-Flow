@@ -6,12 +6,13 @@ export const instagramConfig = {
 };
 
 export const instagramScopes = [
-  "instagram_business_basic",
+  "instagram_basic",
   // Add permissions when needed:
-  // "instagram_business_content_publish",
+  "instagram_content_publish",
   // "instagram_business_manage_messages",
   // "instagram_business_manage_comments",
 ];
 
+
 export const INSTAGRAM_AUTH_URL =
-  "https://www.instagram.com/oauth/authorize";
+  "https://www.facebook.com/dialog/oauth";

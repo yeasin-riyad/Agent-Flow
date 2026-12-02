@@ -300,15 +300,16 @@ export const connectInstagram = async (req, res) => {
       });
     }
 
-    // Validate Instagram OAuth configuration
     const {
       appId,
+      configId,
       redirectUri,
     } = instagramConfig;
 
-    if (!appId || !redirectUri) {
+    // Validate configuration
+    if (!appId || !configId || !redirectUri) {
       throw new Error(
-        "Instagram App ID or Redirect URI is missing."
+        "Instagram App ID, Configuration ID or Redirect URI is missing."
       );
     }
 
@@ -318,7 +319,7 @@ export const connectInstagram = async (req, res) => {
       throw new Error("JWT_SECRET is missing.");
     }
 
-    // Generate a secure random nonce
+    // Generate unique state identifier
     const nonce = crypto.randomUUID();
 
     // Generate signed OAuth state
@@ -334,14 +335,16 @@ export const connectInstagram = async (req, res) => {
       }
     );
 
-    // Build Instagram authorization URL
+    // Build Unified Login authorization URL
     const params = new URLSearchParams({
       client_id: appId,
+      config_id: configId,
+      display: "popup",
+      override_default_response_type: "true",
       redirect_uri: redirectUri,
       response_type: "code",
-      scope: instagramScopes.join(","),
       state,
-      enable_fb_login: "0",
+      prompt: "login",
     });
 
     const authUrl = `${INSTAGRAM_AUTH_URL}?${params.toString()}`;
@@ -361,3 +364,327 @@ export const connectInstagram = async (req, res) => {
   }
 };
 
+
+
+
+const META_GRAPH_VERSION =
+  process.env.META_GRAPH_API_VERSION || "v23.0";
+
+const META_GRAPH_URL = `https://graph.facebook.com/${META_GRAPH_VERSION}`;
+
+// --------------------------------------------------
+// Meta Graph API helper
+// --------------------------------------------------
+
+const metaGraphGet = async (endpoint, params = {}) => {
+  const url = new URL(`${META_GRAPH_URL}/${endpoint}`);
+
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) {
+      url.searchParams.set(key, String(value));
+    }
+  });
+
+  const response = await fetch(url);
+
+  const data = await response.json();
+
+  if (!response.ok || data.error) {
+    throw new Error(
+      data.error?.message || "Meta Graph API request failed."
+    );
+  }
+
+  return data;
+};
+
+// --------------------------------------------------
+// Instagram Callback - Unified Login
+// GET /api/integrations/instagram/callback
+// --------------------------------------------------
+
+export const instagramCallback = async (req, res) => {
+  try {
+    const { code, state, error, error_description } = req.query;
+
+    const frontendUrl = process.env.FRONTEND_URL;
+
+    if (!frontendUrl) {
+      throw new Error("FRONTEND_URL is missing.");
+    }
+
+    const redirectToIntegrations = (params) => {
+      return res.redirect(
+        `${frontendUrl.replace(/\/$/, "")}/integrations?${new URLSearchParams(params).toString()}`
+      );
+    };
+
+    // 1. Validate OAuth state
+    if (!state || typeof state !== "string") {
+      return redirectToIntegrations({
+        error: "invalid_instagram_oauth_state",
+      });
+    }
+
+    const stateSecret = process.env.JWT_SECRET;
+
+    if (!stateSecret) {
+      throw new Error("JWT_SECRET is missing.");
+    }
+
+    const decoded = jwt.verify(state, stateSecret);
+
+    if (
+      !decoded ||
+      typeof decoded !== "object" ||
+      decoded.purpose !== "instagram_oauth" ||
+      !decoded.userId ||
+      !decoded.nonce
+    ) {
+      return redirectToIntegrations({
+        error: "invalid_instagram_oauth_state",
+      });
+    }
+
+    const userId = decoded.userId;
+
+    // 2. Handle authorization denial
+    if (error) {
+      console.error(
+        "Instagram authorization denied:",
+        error_description || error
+      );
+
+      return redirectToIntegrations({
+        error: "instagram_access_denied",
+      });
+    }
+
+    if (!code || typeof code !== "string") {
+      return redirectToIntegrations({
+        error: "missing_instagram_authorization_code",
+      });
+    }
+
+    // 3. Validate Instagram configuration
+    const {
+      appId,
+      appSecret,
+      redirectUri,
+      configId,
+    } = instagramConfig;
+
+    if (!appId || !appSecret || !redirectUri || !configId) {
+      throw new Error("Instagram OAuth configuration is incomplete.");
+    }
+
+    // 4. Exchange authorization code for access token
+    const tokenParams = new URLSearchParams({
+      client_id: appId,
+      client_secret: appSecret,
+      redirect_uri: redirectUri,
+      code,
+    });
+
+    const tokenResponse = await fetch(
+      `${META_GRAPH_URL}/oauth/access_token?${tokenParams.toString()}`
+    );
+
+    const tokenData = await tokenResponse.json();
+
+    if (!tokenResponse.ok || tokenData.error) {
+      throw new Error(
+        tokenData.error?.message ||
+        "Failed to exchange Instagram authorization code."
+      );
+    }
+
+    const accessToken = tokenData.access_token;
+
+    if (!accessToken) {
+      throw new Error("Meta did not return an access token.");
+    }
+
+    // 5. Get token metadata (best effort)
+    // This helps identify token type, scopes and expiry.
+    let tokenInfo = {};
+
+    try {
+      const debugResponse = await metaGraphGet("debug_token", {
+        input_token: accessToken,
+        access_token: `${appId}|${appSecret}`,
+      });
+
+      tokenInfo = debugResponse.data || {};
+
+      if (tokenInfo.is_valid === false) {
+        throw new Error("Instagram access token is invalid.");
+      }
+    } catch (debugError) {
+      console.warn(
+        "Instagram token debug unavailable:",
+        debugError.message
+      );
+    }
+
+    // 6. Get Meta user information
+    const metaUser = await metaGraphGet("me", {
+      fields: "id,name",
+      access_token: accessToken,
+    });
+
+    if (!metaUser.id) {
+      throw new Error("Unable to identify the Meta user.");
+    }
+
+    // 7. Get Instagram accounts assigned through Unified Login
+    const instagramAccounts = await metaGraphGet(
+      "me/assigned_instagram_accounts",
+      {
+        fields: "id,username,name,profile_picture_url",
+        limit: 100,
+        access_token: accessToken,
+      }
+    );
+
+    const accounts = instagramAccounts.data || [];
+
+    if (!accounts.length) {
+      console.error(
+        "No Instagram accounts assigned to this Meta user."
+      );
+
+      return redirectToIntegrations({
+        error: "no_instagram_accounts_found",
+      });
+    }
+
+    // 8. Calculate token expiry
+    // A non-expiring system-user token can have no expiry timestamp.
+    let expiresAt = null;
+
+    if (tokenInfo.expires_at > 0) {
+      expiresAt = new Date(tokenInfo.expires_at * 1000);
+    } else if (tokenData.expires_in > 0) {
+      expiresAt = new Date(
+        Date.now() + tokenData.expires_in * 1000
+      );
+    }
+
+    // 9. Encrypt access token
+    const encryptedAccessToken = encryptToken(accessToken);
+
+    // Do not assume scopes if Meta does not return them.
+    const grantedScopes = Array.isArray(tokenInfo.scopes)
+      ? tokenInfo.scopes
+      : [];
+
+    // 10. Save each assigned Instagram account
+    for (const account of accounts) {
+      if (!account.id) continue;
+
+      const existingIntegration = await Integration.findOne({
+        userId,
+        provider: "instagram",
+        providerAccountId: account.id,
+      });
+
+      const integrationData = {
+        userId,
+
+        provider: "instagram",
+
+        services: ["instagram"],
+
+        providerAccountId: account.id,
+
+        account: {
+          username: account.username || "",
+          displayName: account.name || account.username || "",
+          profilePicture: account.profile_picture_url || "",
+        },
+
+        tokens: {
+          accessToken: encryptedAccessToken,
+          refreshToken: null,
+          expiresAt,
+          tokenType: tokenData.token_type || "Bearer",
+        },
+
+        scopes: grantedScopes,
+
+        status: "connected",
+
+        connectedAt:
+          existingIntegration?.connectedAt || new Date(),
+
+        metaData: {
+          configurationId: configId,
+          metaUserId: metaUser.id,
+          tokenType: tokenInfo.type || "UNKNOWN",
+          appId,
+          graphApiVersion: META_GRAPH_VERSION,
+        },
+      };
+
+      await Integration.findOneAndUpdate(
+        {
+          userId,
+          provider: "instagram",
+          providerAccountId: account.id,
+        },
+        {
+          $set: integrationData,
+        },
+        {
+          new: true,
+          upsert: true,
+          runValidators: true,
+          setDefaultsOnInsert: true,
+        }
+      );
+    }
+
+    // 11. Redirect after successful connection
+    return redirectToIntegrations({
+      success: "instagram_connected",
+      accounts: String(accounts.length),
+    });
+
+  } catch (error) {
+    console.error("Instagram Callback Error:", error.message);
+
+    const frontendUrl = process.env.FRONTEND_URL;
+
+    if (!frontendUrl) {
+      return res.status(500).send(
+        "Instagram connection failed."
+      );
+    }
+
+    const redirectToIntegrations = (params) => {
+      return res.redirect(
+        `${frontendUrl.replace(/\/$/, "")}/integrations?${new URLSearchParams(params).toString()}`
+      );
+    };
+
+    if (error.name === "TokenExpiredError") {
+      return redirectToIntegrations({
+        error: "expired_instagram_oauth_state",
+      });
+    }
+
+    if (
+      error.name === "JsonWebTokenError" ||
+      error.name === "NotBeforeError"
+    ) {
+      return redirectToIntegrations({
+        error: "invalid_instagram_oauth_state",
+      });
+    }
+
+    return redirectToIntegrations({
+      error: "instagram_auth_failed",
+    });
+  }
+};
