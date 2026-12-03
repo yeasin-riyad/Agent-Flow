@@ -1,5 +1,5 @@
-
 import { MCPAdapter } from "@langchain/mcp-adapters";
+
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -13,71 +13,92 @@ const __dirname = path.dirname(__filename);
 const serverPath = path.join(__dirname, "server.js");
 
 // ==========================================
-// SHARED ADAPTER
+// USER-SCOPED ADAPTERS
 // ==========================================
 
-// One adapter for the entire application.
-const adapter = new MCPAdapter({
-  servers: {
-    automate: {
-      transport: "stdio",
-      command: process.execPath,
-      args: [serverPath],
-    },
-  },
-});
+const adapters = new Map();
 
-// ==========================================
-// SHARED STATE
-// ==========================================
-
-let toolsPromise = null;
-let cachedTools = null;
 let closing = false;
+
+// ==========================================
+// CREATE USER ADAPTER
+// ==========================================
+
+const createUserAdapter = (userId) => {
+  const adapter = new MCPAdapter({
+    servers: {
+      automate: {
+        transport: "stdio",
+
+        command: process.execPath,
+
+        args: [serverPath],
+
+        env: {
+          ...process.env,
+          AGENTFLOW_USER_ID: String(userId),
+        },
+      },
+    },
+  });
+
+  return {
+    adapter,
+    toolsPromise: null,
+  };
+};
 
 // ==========================================
 // GET MCP TOOLS
 // ==========================================
 
-export const getMcpTools = async () => {
+export const getMcpTools = async (userId) => {
   if (closing) {
-    throw new Error("MCP adapter is shutting down.");
+    throw new Error("MCP adapters are shutting down.");
   }
 
-  // Return cached tools if already discovered.
-  if (cachedTools) {
-    return cachedTools;
+  if (!userId) {
+    throw new Error("User ID is required for MCP tools.");
   }
 
-  // Reuse ongoing discovery for concurrent requests.
-  if (!toolsPromise) {
-    toolsPromise = adapter.listTools()
+  const key = String(userId);
+
+  let entry = adapters.get(key);
+
+  if (!entry) {
+    entry = createUserAdapter(key);
+
+    adapters.set(key, entry);
+  }
+
+  if (!entry.toolsPromise) {
+    entry.toolsPromise = entry.adapter
+      .listTools()
       .then((tools) => {
-        cachedTools = tools;
-
         console.log(
-          "MCP tools loaded:",
+          `MCP tools loaded for user ${key}:`,
           tools.map((tool) => tool.name)
         );
 
         return tools;
       })
       .catch((error) => {
-        // Allow a future request to retry discovery.
-        toolsPromise = null;
-        cachedTools = null;
+        entry.toolsPromise = null;
 
-        console.error("MCP tool discovery failed:", error);
+        console.error(
+          `MCP tool discovery failed for user ${key}:`,
+          error.message
+        );
 
         throw error;
       });
   }
 
-  return toolsPromise;
+  return entry.toolsPromise;
 };
 
 // ==========================================
-// CLOSE MCP ADAPTER
+// CLOSE ALL MCP ADAPTERS
 // ==========================================
 
 export const closeMcpAdapter = async () => {
@@ -85,15 +106,23 @@ export const closeMcpAdapter = async () => {
 
   closing = true;
 
-  try {
-    await adapter.close();
+  const entries = [...adapters.values()];
 
-    console.log("MCP adapter closed successfully.");
-  } catch (error) {
-    console.error("MCP adapter shutdown error:", error);
-    throw error;
-  } finally {
-    cachedTools = null;
-    toolsPromise = null;
+  const results = await Promise.allSettled(
+    entries.map(({ adapter }) => adapter.close())
+  );
+
+  adapters.clear();
+
+  const failed = results.filter(
+    (result) => result.status === "rejected"
+  );
+
+  if (failed.length) {
+    console.error(
+      `${failed.length} MCP adapter(s) failed to close.`
+    );
+  } else {
+    console.log("All MCP adapters closed successfully.");
   }
 };

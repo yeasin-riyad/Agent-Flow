@@ -104,22 +104,85 @@ const normalizeToolName = (name = "") => {
 // ==========================================
 
 const TOOL_NAME_ALIASES = {
+  // Web
   "web.search": [
-    "web_search",
     "web.search",
+    "web_search",
     "automate_web_search",
   ],
 
+  // Gmail read
   "gmail.read": [
     "gmail.read",
+    "gmail_read",
+    "read.email",
+    "read_email",
+    "automate_read_email",
   ],
 
+  "read.email": [
+    "read.email",
+    "read_email",
+    "gmail.read",
+    "gmail_read",
+    "automate_read_email",
+  ],
+
+  // Gmail send
   "gmail.send": [
     "gmail.send",
+    "gmail_send",
+    "send.email",
+    "send_email",
+    "automate_send_email",
   ],
 
+  "send.email": [
+    "send.email",
+    "send_email",
+    "gmail.send",
+    "gmail_send",
+    "automate_send_email",
+  ],
+
+  // Calculator
   calculator: [
     "calculator",
+    "automate_calculator",
+  ],
+
+  // Calendar read
+  "calendar.read": [
+    "calendar.read",
+    "calendar_read",
+    "read.events",
+    "read_events",
+    "automate_read_events",
+  ],
+
+  "read.events": [
+    "read.events",
+    "read_events",
+    "calendar.read",
+    "calendar_read",
+    "automate_read_events",
+  ],
+
+  // Calendar create
+  "calendar.create": [
+    "calendar.create",
+    "calendar_create",
+    "create.event",
+    "create_event",
+    "automate_create_event",
+  ],
+
+  "create.event": [
+    "create.event",
+    "create_event",
+    "calendar.create",
+    "calendar_create",
+    "automate_create_event",
   ],
 };
 
@@ -190,17 +253,29 @@ const selectAgentTools = (availableTools, agentTools = []) => {
 // Unknown tools require approval by default.
 
 const READ_ONLY_TOOLS = [
+  // Web search
   "automate_web_search",
   "web_search",
-  "gmail_read",
+
+  // Gmail read
+  "automate_read_email",
+  "read_email",
+
+  // Calculator
+  "automate_calculator",
   "calculator",
+
+  // Calendar read
+  "automate_read_events",
+  "read_events",
 ];
 
 const isApprovalRequired = (toolName) => {
   const normalizedName = normalizeToolName(toolName);
 
   return !READ_ONLY_TOOLS.some(
-    (name) => normalizeToolName(name) === normalizedName
+    (name) =>
+      normalizeToolName(name) === normalizedName
   );
 };
 
@@ -242,9 +317,9 @@ const createSystemPrompt = (agent, selectedTools = []) => {
 
   // Calendar instructions
 
-  if (hasTool(/calendar/i)) {
-    additionalPrompts.push(TOOL_PROMPTS.calendar);
-  }
+  if (hasTool(/calendar|event/i)) {
+  additionalPrompts.push(TOOL_PROMPTS.calendar);
+}
 
   // Web search instructions
 
@@ -283,7 +358,7 @@ export const createAgentGraph = async (agent, userId) => {
   // DISCOVER MCP TOOLS
   // ========================================
 
-  const availableTools = await getMcpTools();
+  const availableTools = await getMcpTools(userId);
 
   console.log(
     "Available MCP Tools:",

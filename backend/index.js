@@ -80,7 +80,7 @@ const startServer = async () => {
     console.log("MongoDB connected successfully.");
 
     // 2. Initialize shared MCP tools
-    const tools = await getMcpTools();
+    // const tools = await getMcpTools();
 
     // console.log(
     //   "Available MCP Tools:",
