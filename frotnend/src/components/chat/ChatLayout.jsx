@@ -1,12 +1,11 @@
 
 import { RotateCcw, Sparkles, Bot, LoaderCircle } from "lucide-react";
 
-import HomeHeader from "@/components/layout/HomeHeader";
 import ChatWindow from "@/components/chat/ChatWindow";
 import ChatInput from "@/components/chat/ChatInput";
 
 const ChatLayout = ({
-    approval = null,
+  approval = null,
   onApproval,
   title = "AgentFlow Assistant",
   subtitle = "Ready to help",
@@ -28,10 +27,10 @@ const ChatLayout = ({
 
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#080B16] text-white lg:flex-row">
-      <HomeHeader />
 
-      <main className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col px-3 pt-4 sm:px-6 lg:ml-64 lg:px-10 lg:pt-6">
+      <main className="mx-auto flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden px-3 pt-4 sm:px-6 lg:px-10 lg:pt-6">
 
+        {/* Welcome Section */}
         {showWelcome && (
           <section className="mb-4 shrink-0">
             <div className="mb-1.5 flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.2em] text-violet-400 sm:text-xs">
@@ -49,6 +48,7 @@ const ChatLayout = ({
           </section>
         )}
 
+        {/* Chat Container */}
         <section className="mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0C1120] shadow-2xl shadow-black/20 sm:mb-5 sm:rounded-2xl">
 
           {/* Chat Header */}
@@ -91,27 +91,29 @@ const ChatLayout = ({
             </div>
           </div>
 
-          {/* Messages */}
-          {historyLoading ? (
-            <div className="flex flex-1 items-center justify-center">
-              <LoaderCircle
-                size={25}
-                className="animate-spin text-violet-400"
+          {/* Messages Area */}
+          <div className="min-h-0 flex-1 overflow-hidden">
+            {historyLoading ? (
+              <div className="flex h-full items-center justify-center">
+                <LoaderCircle
+                  size={25}
+                  className="animate-spin text-violet-400"
+                />
+              </div>
+            ) : (
+              <ChatWindow
+                messages={messages}
+                loading={loading}
+                error={error}
+                onSuggestionClick={onSendMessage}
+                approval={approval}
+                onApproval={onApproval}
               />
-            </div>
-          ) : (
-            <ChatWindow
-              messages={messages}
-              loading={loading}
-              error={error}
-              onSuggestionClick={onSendMessage}
-              approval={approval}
-            onApproval={onApproval}
-            />
-          )}
+            )}
+          </div>
 
-          {/* Input */}
-          <div className="shrink-0">
+          {/* Fixed Chat Input */}
+          <div className="z-10 shrink-0 border-t border-white/[0.08] bg-[#0C1120]">
             <ChatInput
               onSend={onSendMessage}
               loading={loading || historyLoading}
@@ -119,6 +121,7 @@ const ChatLayout = ({
               showAgentSelector={showAgentSelector}
             />
           </div>
+
         </section>
       </main>
     </div>

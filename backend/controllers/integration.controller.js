@@ -1,4 +1,3 @@
-
 import jwt from "jsonwebtoken";
 import { google } from "googleapis";
 import crypto from "crypto";
@@ -9,18 +8,14 @@ import {
   createGoogleOAuthClient,
 } from "../config/googleOAuth.js";
 
-
 import {
   instagramConfig,
   INSTAGRAM_AUTH_URL,
 } from "../config/instagramOAuth.js";
 
-import {
-  encryptToken,
-  decryptToken
-} from "../utils/tokenEncryption.js";
+import { encryptToken, decryptToken } from "../utils/tokenEncryption.js";
 import Integration from "../models/integration.model.js";
-
+import { metaGraphGetDebug } from "../utils/metaGraphDebug.js";
 
 // --------------------------------------------------
 // Helpers
@@ -40,7 +35,7 @@ const redirectToIntegrations = (res, params) => {
   const frontendUrl = getFrontendUrl();
 
   return res.redirect(
-    `${frontendUrl}/integrations?${new URLSearchParams(params).toString()}`
+    `${frontendUrl}/integrations?${new URLSearchParams(params).toString()}`,
   );
 };
 
@@ -75,7 +70,7 @@ export const connectGoogle = async (req, res) => {
       stateSecret,
       {
         expiresIn: "10m",
-      }
+      },
     );
 
     // Generate Google authorization URL
@@ -219,9 +214,7 @@ export const googleCallback = async (req, res) => {
         tokenType: tokens.token_type || "Bearer",
       },
 
-      scopes: tokens.scope
-        ? tokens.scope.split(" ")
-        : scopes,
+      scopes: tokens.scope ? tokens.scope.split(" ") : scopes,
 
       status: "connected",
 
@@ -248,7 +241,7 @@ export const googleCallback = async (req, res) => {
         upsert: true,
         runValidators: true,
         setDefaultsOnInsert: true,
-      }
+      },
     );
 
     // 10. Redirect to frontend
@@ -264,10 +257,7 @@ export const googleCallback = async (req, res) => {
       });
     }
 
-    if (
-      error.name === "JsonWebTokenError" ||
-      error.name === "NotBeforeError"
-    ) {
+    if (error.name === "JsonWebTokenError" || error.name === "NotBeforeError") {
       return redirectToIntegrations(res, {
         error: "invalid_oauth_state",
       });
@@ -301,16 +291,12 @@ export const connectInstagram = async (req, res) => {
       });
     }
 
-    const {
-      appId,
-      configId,
-      redirectUri,
-    } = instagramConfig;
+    const { appId, configId, redirectUri } = instagramConfig;
 
     // Validate configuration
     if (!appId || !configId || !redirectUri) {
       throw new Error(
-        "Instagram App ID, Configuration ID or Redirect URI is missing."
+        "Instagram App ID, Configuration ID or Redirect URI is missing.",
       );
     }
 
@@ -333,7 +319,7 @@ export const connectInstagram = async (req, res) => {
       stateSecret,
       {
         expiresIn: "10m",
-      }
+      },
     );
 
     // Build Unified Login authorization URL
@@ -365,11 +351,7 @@ export const connectInstagram = async (req, res) => {
   }
 };
 
-
-
-
-const META_GRAPH_VERSION =
-  process.env.META_GRAPH_API_VERSION || "v23.0";
+const META_GRAPH_VERSION = process.env.META_GRAPH_API_VERSION || "v23.0";
 
 const META_GRAPH_URL = `https://graph.facebook.com/${META_GRAPH_VERSION}`;
 
@@ -391,9 +373,7 @@ const metaGraphGet = async (endpoint, params = {}) => {
   const data = await response.json();
 
   if (!response.ok || data.error) {
-    throw new Error(
-      data.error?.message || "Meta Graph API request failed."
-    );
+    throw new Error(data.error?.message || "Meta Graph API request failed.");
   }
 
   return data;
@@ -405,22 +385,25 @@ const metaGraphGet = async (endpoint, params = {}) => {
 // --------------------------------------------------
 
 export const instagramCallback = async (req, res) => {
-  try {
-    const { code, state, error, error_description } = req.query;
-
+  const redirectToIntegrations = (params) => {
     const frontendUrl = process.env.FRONTEND_URL;
 
     if (!frontendUrl) {
-      throw new Error("FRONTEND_URL is missing.");
+      return res
+        .status(500)
+        .send("Instagram connection failed: FRONTEND_URL is missing.");
     }
 
-    const redirectToIntegrations = (params) => {
-      return res.redirect(
-        `${frontendUrl.replace(/\/$/, "")}/integrations?${new URLSearchParams(params).toString()}`
-      );
-    };
+    const query = new URLSearchParams(params).toString();
 
-    // 1. Validate OAuth state
+    return res.redirect(
+      `${frontendUrl.replace(/\/$/, "")}/integrations?${query}`,
+    );
+  };
+
+  try {
+    const { code, state, error, error_description } = req.query;
+
     if (!state || typeof state !== "string") {
       return redirectToIntegrations({
         error: "invalid_instagram_oauth_state",
@@ -449,13 +432,7 @@ export const instagramCallback = async (req, res) => {
 
     const userId = decoded.userId;
 
-    // 2. Handle authorization denial
     if (error) {
-      console.error(
-        "Instagram authorization denied:",
-        error_description || error
-      );
-
       return redirectToIntegrations({
         error: "instagram_access_denied",
       });
@@ -467,19 +444,12 @@ export const instagramCallback = async (req, res) => {
       });
     }
 
-    // 3. Validate Instagram configuration
-    const {
-      appId,
-      appSecret,
-      redirectUri,
-      configId,
-    } = instagramConfig;
+    const { appId, appSecret, redirectUri, configId } = instagramConfig;
 
     if (!appId || !appSecret || !redirectUri || !configId) {
       throw new Error("Instagram OAuth configuration is incomplete.");
     }
 
-    // 4. Exchange authorization code for access token
     const tokenParams = new URLSearchParams({
       client_id: appId,
       client_secret: appSecret,
@@ -488,7 +458,13 @@ export const instagramCallback = async (req, res) => {
     });
 
     const tokenResponse = await fetch(
-      `${META_GRAPH_URL}/oauth/access_token?${tokenParams.toString()}`
+      `${META_GRAPH_URL}/oauth/access_token?${tokenParams.toString()}`,
+      {
+        method: "GET",
+        headers: {
+          Accept: "application/json",
+        },
+      },
     );
 
     const tokenData = await tokenResponse.json();
@@ -496,7 +472,7 @@ export const instagramCallback = async (req, res) => {
     if (!tokenResponse.ok || tokenData.error) {
       throw new Error(
         tokenData.error?.message ||
-        "Failed to exchange Instagram authorization code."
+          "Failed to exchange Instagram authorization code.",
       );
     }
 
@@ -506,15 +482,16 @@ export const instagramCallback = async (req, res) => {
       throw new Error("Meta did not return an access token.");
     }
 
-    // 5. Get token metadata (best effort)
-    // This helps identify token type, scopes and expiry.
     let tokenInfo = {};
 
     try {
-      const debugResponse = await metaGraphGet("debug_token", {
-        input_token: accessToken,
-        access_token: `${appId}|${appSecret}`,
-      });
+      const debugResponse = await metaGraphGet(
+        "debug_token",
+        {
+          input_token: accessToken,
+          access_token: `${appId}|${appSecret}`,
+        },
+      );
 
       tokenInfo = debugResponse.data || {};
 
@@ -522,67 +499,46 @@ export const instagramCallback = async (req, res) => {
         throw new Error("Instagram access token is invalid.");
       }
     } catch (debugError) {
-      console.warn(
-        "Instagram token debug unavailable:",
-        debugError.message
-      );
+      // Token debug is best-effort; continue.
     }
 
-    // 6. Get Meta user information
-    const metaUser = await metaGraphGet("me", {
-      fields: "id,name",
-      access_token: accessToken,
-    });
-
-    if (!metaUser.id) {
-      throw new Error("Unable to identify the Meta user.");
-    }
-
-    // 7. Get Instagram accounts assigned through Unified Login
     const instagramAccounts = await metaGraphGet(
       "me/assigned_instagram_accounts",
       {
         fields: "id,username,name,profile_picture_url",
         limit: 100,
         access_token: accessToken,
-      }
+      },
     );
 
-    const accounts = instagramAccounts.data || [];
+    const accounts = instagramAccounts?.data || [];
 
     if (!accounts.length) {
-      console.error(
-        "No Instagram accounts assigned to this Meta user."
+      throw new Error(
+        "No Instagram accounts were returned. Check Meta permissions and assigned assets.",
       );
-
-      return redirectToIntegrations({
-        error: "no_instagram_accounts_found",
-      });
     }
 
-    // 8. Calculate token expiry
-    // A non-expiring system-user token can have no expiry timestamp.
     let expiresAt = null;
 
     if (tokenInfo.expires_at > 0) {
       expiresAt = new Date(tokenInfo.expires_at * 1000);
     } else if (tokenData.expires_in > 0) {
-      expiresAt = new Date(
-        Date.now() + tokenData.expires_in * 1000
-      );
+      expiresAt = new Date(Date.now() + tokenData.expires_in * 1000);
     }
 
-    // 9. Encrypt access token
     const encryptedAccessToken = encryptToken(accessToken);
 
-    // Do not assume scopes if Meta does not return them.
     const grantedScopes = Array.isArray(tokenInfo.scopes)
       ? tokenInfo.scopes
       : [];
 
-    // 10. Save each assigned Instagram account
+    let savedCount = 0;
+
     for (const account of accounts) {
-      if (!account.id) continue;
+      if (!account.id) {
+        continue;
+      }
 
       const existingIntegration = await Integration.findOne({
         userId,
@@ -592,11 +548,8 @@ export const instagramCallback = async (req, res) => {
 
       const integrationData = {
         userId,
-
         provider: "instagram",
-
         services: ["instagram"],
-
         providerAccountId: account.id,
 
         account: {
@@ -613,15 +566,13 @@ export const instagramCallback = async (req, res) => {
         },
 
         scopes: grantedScopes,
-
         status: "connected",
 
-        connectedAt:
-          existingIntegration?.connectedAt || new Date(),
+        connectedAt: existingIntegration?.connectedAt || new Date(),
 
         metaData: {
           configurationId: configId,
-          metaUserId: metaUser.id,
+          metaUserId: tokenInfo.user_id || null,
           tokenType: tokenInfo.type || "UNKNOWN",
           appId,
           graphApiVersion: META_GRAPH_VERSION,
@@ -642,43 +593,24 @@ export const instagramCallback = async (req, res) => {
           upsert: true,
           runValidators: true,
           setDefaultsOnInsert: true,
-        }
+        },
       );
+
+      savedCount++;
     }
 
-    // 11. Redirect after successful connection
     return redirectToIntegrations({
       success: "instagram_connected",
-      accounts: String(accounts.length),
+      accounts: String(savedCount),
     });
-
   } catch (error) {
-    console.error("Instagram Callback Error:", error.message);
-
-    const frontendUrl = process.env.FRONTEND_URL;
-
-    if (!frontendUrl) {
-      return res.status(500).send(
-        "Instagram connection failed."
-      );
-    }
-
-    const redirectToIntegrations = (params) => {
-      return res.redirect(
-        `${frontendUrl.replace(/\/$/, "")}/integrations?${new URLSearchParams(params).toString()}`
-      );
-    };
-
     if (error.name === "TokenExpiredError") {
       return redirectToIntegrations({
         error: "expired_instagram_oauth_state",
       });
     }
 
-    if (
-      error.name === "JsonWebTokenError" ||
-      error.name === "NotBeforeError"
-    ) {
+    if (error.name === "JsonWebTokenError" || error.name === "NotBeforeError") {
       return redirectToIntegrations({
         error: "invalid_instagram_oauth_state",
       });
@@ -689,8 +621,6 @@ export const instagramCallback = async (req, res) => {
     });
   }
 };
-
-
 
 export const getIntegrations = async (req, res) => {
   try {
@@ -713,20 +643,19 @@ export const getIntegrations = async (req, res) => {
 
     // Find Google integration
     const googleConnection = integrations.find(
-      (integration) => integration.provider === "google"
+      (integration) => integration.provider === "google",
     );
 
     // Find all Instagram integrations
     const instagramConnections = integrations.filter(
-      (integration) => integration.provider === "instagram"
+      (integration) => integration.provider === "instagram",
     );
 
     return res.status(200).json({
       success: true,
       integrations: {
         gmail: {
-          connected:
-            googleConnection?.services?.includes("gmail") || false,
+          connected: googleConnection?.services?.includes("gmail") || false,
           email: googleConnection?.account?.email || null,
         },
 
@@ -756,7 +685,6 @@ export const getIntegrations = async (req, res) => {
     });
   }
 };
-
 
 // Disconnect Google integration
 export const disconnectGoogle = async (req, res) => {
@@ -793,16 +721,13 @@ export const disconnectGoogle = async (req, res) => {
       try {
         const token = decryptToken(encryptedToken);
 
-        const response = await fetch(
-          "https://oauth2.googleapis.com/revoke",
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/x-www-form-urlencoded",
-            },
-            body: new URLSearchParams({ token }),
-          }
-        );
+        const response = await fetch("https://oauth2.googleapis.com/revoke", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: new URLSearchParams({ token }),
+        });
 
         if (!response.ok) {
           const errorText = await response.text();
@@ -834,8 +759,6 @@ export const disconnectGoogle = async (req, res) => {
     });
   }
 };
-
-
 
 // Disconnect Instagram account
 export const disconnectInstagram = async (req, res) => {
@@ -886,7 +809,7 @@ export const disconnectInstagram = async (req, res) => {
           const appAccessToken = `${appId}|${appSecret}`;
 
           const revokeUrl = new URL(
-            `https://graph.facebook.com/${process.env.META_GRAPH_API_VERSION || "v27.0"}/${appId}/permissions`
+            `https://graph.facebook.com/${process.env.META_GRAPH_API_VERSION || "v27.0"}/${appId}/permissions`,
           );
 
           revokeUrl.searchParams.set("access_token", accessToken);
@@ -899,10 +822,7 @@ export const disconnectInstagram = async (req, res) => {
           const revokeData = await revokeResponse.json();
 
           if (!revokeResponse.ok || revokeData.success === false) {
-            console.error(
-              "Instagram Token Revocation Failed:",
-              revokeData
-            );
+            console.error("Instagram Token Revocation Failed:", revokeData);
           }
         }
       } catch (revokeError) {

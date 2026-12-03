@@ -1,7 +1,7 @@
 
 import { useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   Workflow,
   Menu,
@@ -199,12 +199,16 @@ const HomeHeader = () => {
     </div>
   );
 
-  return (
-    <>
-      {/* Desktop Sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-white/[0.08] bg-[#0C1120] lg:block">
-        <SidebarContent />
-      </aside>
+return (
+  <div className="min-h-screen bg-[#080B16]">
+
+    {/* Desktop Sidebar */}
+    <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-white/[0.08] bg-[#0C1120] lg:block">
+      <SidebarContent />
+    </aside>
+
+    {/* Main Layout */}
+    <div className="min-h-screen lg:ml-64">
 
       {/* Mobile Topbar */}
       <header className="sticky top-0 z-40 flex h-[60px] shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#080B16]/95 px-4 backdrop-blur-xl lg:hidden">
@@ -236,22 +240,30 @@ const HomeHeader = () => {
         </div>
       </header>
 
-      {/* Mobile Sidebar Overlay */}
-      {mobileMenuOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm lg:hidden"
-          onClick={closeMobileMenu}
+      {/* Current Protected Page */}
+      <main className="min-h-[calc(100vh-60px)] lg:min-h-screen">
+        <Outlet />
+      </main>
+
+    </div>
+
+    {/* Mobile Sidebar Overlay */}
+    {mobileMenuOpen && (
+      <div
+        className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm lg:hidden"
+        onClick={closeMobileMenu}
+      >
+        <aside
+          className="h-full w-[280px] max-w-[85vw] animate-in slide-in-from-left duration-200 border-r border-white/10 bg-[#0C1120]"
+          onClick={(e) => e.stopPropagation()}
         >
-          <aside
-            className="h-full w-[280px] max-w-[85vw] animate-in slide-in-from-left duration-200 border-r border-white/10 bg-[#0C1120]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <SidebarContent mobile />
-          </aside>
-        </div>
-      )}
-    </>
-  );
+          <SidebarContent mobile />
+        </aside>
+      </div>
+    )}
+
+  </div>
+);
 };
 
 export default HomeHeader;

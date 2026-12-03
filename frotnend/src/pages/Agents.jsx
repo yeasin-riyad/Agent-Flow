@@ -141,12 +141,6 @@ const Agents = () => {
   };
 
   return (
-    <div className="min-h-dvh bg-[#080B16] text-white">
-      {/* SHARED SIDEBAR / MOBILE HEADER */}
-      <HomeHeader />
-
-      {/* MAIN CONTENT */}
-      <main className="min-h-dvh lg:ml-64">
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
           {/* PAGE INTRO */}
           <div className="mb-9 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
@@ -506,8 +500,6 @@ const Agents = () => {
             </div>
           )}
         </div>
-      </main>
-    </div>
   );
 };
 

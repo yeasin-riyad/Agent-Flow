@@ -216,9 +216,9 @@ const ChatInput = ({
             </div>
           </div>
 
-          <p className="mt-1.5 text-center text-[10px] text-slate-600">
+          {/* <p className="mt-1.5 text-center text-[10px] text-slate-600">
             AI can make mistakes. Verify important information.
-          </p>
+          </p> */}
         </form>
       </div>
 

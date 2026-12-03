@@ -108,15 +108,14 @@ const CreateAgent = () => {
   };
 
   return (
-    <div className="min-h-dvh bg-[#080B16] text-white">
+    <div>
 
-      {/* Sidebar */}
-      <HomeHeader />
+
 
       {/* Main Content */}
-      <main className="min-h-[calc(100dvh-60px)] lg:ml-64 lg:min-h-dvh">
+      <main >
 
-        <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
+        <div className="mx-auto  px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
 
           {/* Page Header */}
           <div className="mb-8 flex flex-wrap items-center justify-between gap-4 sm:mb-10">

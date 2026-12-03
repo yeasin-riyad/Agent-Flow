@@ -1,12 +1,22 @@
 import { google } from "googleapis";
 
 export const scopes = [
+  // Google account information
   "openid",
   "profile",
-  "https://www.googleapis.com/auth/calendar.events",
-  "https://www.googleapis.com/auth/calendar.readonly",
+  "email",
+
+  // Gmail
   "https://www.googleapis.com/auth/gmail.readonly",
   "https://www.googleapis.com/auth/gmail.send",
+
+  // Google Calendar
+  "https://www.googleapis.com/auth/calendar.events",
+  "https://www.googleapis.com/auth/calendar.readonly",
+
+  // Explicit email permission
+  "https://www.googleapis.com/auth/userinfo.email",
+  "https://www.googleapis.com/auth/userinfo.profile",
 ];
 
 export const createGoogleOAuthClient = () => {
