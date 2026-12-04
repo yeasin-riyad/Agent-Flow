@@ -22,7 +22,10 @@ import {
   Loader2,
   AlertCircle,
   ArrowLeft,
+    CalendarDays,
+  CalendarPlus,
 } from "lucide-react";
+
 
 const availableTools = [
   {
@@ -48,6 +51,18 @@ const availableTools = [
     name: "Send Gmail",
     description: "Compose and send Gmail messages.",
     icon: Send,
+  },
+  {
+    id: "calendar.read",
+    name: "Read Calendar",
+    description: "View and search your upcoming Google Calendar events.",
+    icon: CalendarDays,
+  },
+  {
+    id: "calendar.create",
+    name: "Create Calendar Event",
+    description: "Create new events in your Google Calendar.",
+    icon: CalendarPlus,
   },
 ];
 

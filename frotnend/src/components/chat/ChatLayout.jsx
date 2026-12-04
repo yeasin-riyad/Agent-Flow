@@ -52,7 +52,7 @@ const ChatLayout = ({
         <section className="mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0C1120] shadow-2xl shadow-black/20 sm:mb-5 sm:rounded-2xl">
 
           {/* Chat Header */}
-          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] px-3 py-3 sm:px-5 sm:py-4">
+          {/* <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] px-3 py-3 sm:px-5 sm:py-4">
             <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-violet-500 to-blue-600 shadow-lg shadow-violet-500/20 sm:h-10 sm:w-10 sm:rounded-xl">
                 <Bot size={18} />
@@ -89,7 +89,7 @@ const ChatLayout = ({
                 {badge}
               </span>
             </div>
-          </div>
+          </div> */}
 
           {/* Messages Area */}
           <div className="min-h-0 flex-1 overflow-hidden">

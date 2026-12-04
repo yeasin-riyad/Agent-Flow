@@ -104,85 +104,52 @@ const normalizeToolName = (name = "") => {
 // ==========================================
 
 const TOOL_NAME_ALIASES = {
-  // Web
   "web.search": [
+    "automate_web.search",
+    "automate_web_search",
     "web.search",
     "web_search",
-    "automate_web_search",
   ],
 
-  // Gmail read
   "gmail.read": [
-    "gmail.read",
-    "gmail_read",
-    "read.email",
-    "read_email",
+    "automate_read.email",
     "automate_read_email",
-  ],
-
-  "read.email": [
     "read.email",
     "read_email",
     "gmail.read",
     "gmail_read",
-    "automate_read_email",
   ],
 
-  // Gmail send
   "gmail.send": [
-    "gmail.send",
-    "gmail_send",
-    "send.email",
-    "send_email",
+    "automate_send.email",
     "automate_send_email",
-  ],
-
-  "send.email": [
     "send.email",
     "send_email",
     "gmail.send",
     "gmail_send",
-    "automate_send_email",
   ],
 
-  // Calculator
   calculator: [
-    "calculator",
     "automate_calculator",
+    "calculator",
   ],
 
-  // Calendar read
   "calendar.read": [
-    "calendar.read",
-    "calendar_read",
-    "read.events",
-    "read_events",
+    "automate_read.events",
     "automate_read_events",
-  ],
-
-  "read.events": [
     "read.events",
     "read_events",
     "calendar.read",
     "calendar_read",
-    "automate_read_events",
   ],
 
-  // Calendar create
   "calendar.create": [
-    "calendar.create",
-    "calendar_create",
-    "create.event",
-    "create_event",
+    "automate_create.event",
     "automate_create_event",
-  ],
-
-  "create.event": [
     "create.event",
     "create_event",
     "calendar.create",
     "calendar_create",
-    "automate_create_event",
   ],
 };
 
