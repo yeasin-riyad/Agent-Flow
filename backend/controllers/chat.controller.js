@@ -4,6 +4,7 @@ import { Command } from "@langchain/langgraph";
 import chatGraph from "../utils/chatGraph.js";
 import Agent from "../models/agent.model.js";
 import { createAgentGraph } from "../utils/agentGraph.js";
+import uploadToCloudinary from "../utils/uploadToCloudinary.js";
 
 // ==========================================
 // GENERAL CHAT
@@ -55,13 +56,17 @@ export const chatAgent = async (req, res) => {
 
 export const agentChat = async (req, res) => {
   try {
-    const { message, agentId } = req.body;
+    const { message = "", agentId } = req.body;
+    const files = req.files || [];
 
-    // Validate message
-    if (!message || typeof message !== "string" || !message.trim()) {
+    // Validate message or attachments
+    if (
+      (!message || typeof message !== "string" || !message.trim()) &&
+      files.length === 0
+    ) {
       return res.status(400).json({
         success: false,
-        message: "Message is required.",
+        message: "Message or attachment is required.",
       });
     }
 
@@ -75,7 +80,7 @@ export const agentChat = async (req, res) => {
 
     const userId = req.user._id;
 
-    // Find agent owned by authenticated user
+    // Verify agent ownership
     const existingAgent = await Agent.findOne({
       _id: agentId,
       userId,
@@ -87,6 +92,34 @@ export const agentChat = async (req, res) => {
         message: "Agent not found.",
       });
     }
+
+    // Upload attachments to Cloudinary
+    const uploadedAttachments = await Promise.all(
+      files.map((file) => uploadToCloudinary(file))
+    );
+
+    // Prepare message content
+    const trimmedMessage = message.trim();
+
+    const attachmentContext = uploadedAttachments
+      .map(
+        (file, index) =>
+          `Attachment ${index + 1}:
+Name: ${file.name}
+Type: ${file.type}
+Size: ${file.size} bytes
+URL: ${file.url}`
+      )
+      .join("\n\n");
+
+    const humanMessageContent = [
+      trimmedMessage,
+      attachmentContext
+        ? `\n\nAttached files:\n${attachmentContext}`
+        : "",
+    ]
+      .filter(Boolean)
+      .join("");
 
     // Separate conversation for each agent
     const threadId = `${userId}_${existingAgent._id}`;
@@ -103,9 +136,11 @@ export const agentChat = async (req, res) => {
     // Invoke graph
     const result = await graph.invoke(
       {
-        messages: [new HumanMessage(message.trim())],
+        messages: [
+          new HumanMessage(humanMessageContent),
+        ],
       },
-      config,
+      config
     );
 
     // Check whether graph is waiting for approval
@@ -114,6 +149,7 @@ export const agentChat = async (req, res) => {
         success: true,
         requiresApproval: true,
         approval: result.__interrupt__[0].value,
+        attachments: uploadedAttachments,
       });
     }
 
@@ -123,13 +159,15 @@ export const agentChat = async (req, res) => {
       success: true,
       requiresApproval: false,
       aiMessage: lastMessage?.content ?? "",
+      attachments: uploadedAttachments,
     });
   } catch (error) {
     console.error("Agent Chat Error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Something went wrong while processing your agent message.",
+      message:
+        "Something went wrong while processing your agent message.",
     });
   }
 };

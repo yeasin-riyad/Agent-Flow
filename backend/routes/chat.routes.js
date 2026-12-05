@@ -7,6 +7,7 @@ import {
   resumeAgentChat,
 } from "../controllers/chat.controller.js";
 import { isAuthenticated } from "../middlewares/auth.middleware.js";
+import upload from "../middlewares/upload.middleware.js";
 
 
 
@@ -16,7 +17,12 @@ router.post("/", isAuthenticated, chatAgent);
 
 router.get("/", isAuthenticated, getAllChats);
 
-router.post("/agent", isAuthenticated, agentChat);
+router.post(
+  "/agent",
+  isAuthenticated,
+  upload.array("attachments", 5),
+  agentChat
+);
 
 router.get("/agent/:agentId", isAuthenticated, getAgentChats);
 
