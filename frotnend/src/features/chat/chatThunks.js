@@ -54,12 +54,24 @@ export const getAllChats = createAsyncThunk(
 
 export const sendAgentChatMessage = createAsyncThunk(
   "chat/sendAgentMessage",
-  async ({ agentId, message }, { rejectWithValue }) => {
+  async (
+    { agentId, message = "", attachments = [] },
+    { rejectWithValue }
+  ) => {
     try {
-      const { data } = await api.post("/api/chat/agent", {
-        agentId,
-        message: message.trim(),
+      const formData = new FormData();
+
+      formData.append("agentId", agentId);
+      formData.append("message", message.trim());
+
+      attachments.forEach((file) => {
+        formData.append("attachments", file);
       });
+
+      const { data } = await api.post(
+        "/api/chat/agent",
+        formData
+      );
 
       if (!data.success) {
         return rejectWithValue(data.message);

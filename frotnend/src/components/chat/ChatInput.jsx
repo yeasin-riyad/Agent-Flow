@@ -16,6 +16,8 @@ import {
   Plus,
   Settings2,
   Loader2,
+  Paperclip,
+  FileText,
 } from "lucide-react";
 
 const ChatInput = ({
@@ -38,6 +40,8 @@ const ChatInput = ({
   const [isAgentModalOpen, setIsAgentModalOpen] = useState(false);
   const [selectedAgent, setSelectedAgent] = useState(null);
   const [selectedImage, setSelectedImage] = useState(null);
+  const attachmentInputRef = useRef(null);
+  const [attachments, setAttachments] = useState([]);
 
   // FETCH AGENTS
   useEffect(() => {
@@ -47,18 +51,87 @@ const ChatInput = ({
   const activeAgents = agents.filter((agent) => agent.isActive);
 
   // SEND MESSAGE
-  const handleSubmit = (e) => {
-    e.preventDefault();
+ const handleSubmit = async (e) => {
+  e.preventDefault();
 
-    const trimmedMessage = message.trim();
+  const trimmedMessage = message.trim();
 
-    if (!trimmedMessage || loading) return;
+  // Include both image selection and general attachments
+  const filesToSend = [
+    ...attachments,
+    ...(selectedImage ? [selectedImage] : []),
+  ].filter(
+    (file, index, self) =>
+      index ===
+      self.findIndex(
+        (item) => item.name === file.name && item.size === file.size
+      )
+  );
 
-    onSend(trimmedMessage);
+  if ((!trimmedMessage && filesToSend.length === 0) || loading) {
+    return;
+  }
+
+  try {
+    await onSend(trimmedMessage, filesToSend);
 
     setMessage("");
+    setAttachments([]);
+    setSelectedImage(null);
+    onImageSelect?.(null);
+  } catch (error) {
+    // Keep message and selected files if sending fails
+    console.error("Failed to send message:", error);
+  }
+};
+
+  const handleAttachmentChange = (e) => {
+    const files = Array.from(e.target.files || []);
+
+    const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
+
+    const allowedTypes = [
+      "application/pdf",
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "application/vnd.ms-excel",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "text/plain",
+      "image/png",
+      "image/jpeg",
+    ];
+
+    const validFiles = files.filter((file) => {
+      if (!allowedTypes.includes(file.type)) {
+        return false;
+      }
+
+      if (file.size > MAX_FILE_SIZE) {
+        return false;
+      }
+
+      return true;
+    });
+
+    setAttachments((prev) => {
+      const combined = [...prev, ...validFiles];
+
+      // Avoid duplicate files by name and size
+      return combined.filter(
+        (file, index, self) =>
+          index ===
+          self.findIndex(
+            (item) => item.name === file.name && item.size === file.size,
+          ),
+      );
+    });
+
+    e.target.value = "";
   };
 
+  const removeAttachment = (index) => {
+    setAttachments((prev) => prev.filter((_, i) => i !== index));
+  };
   // ENTER TO SEND
   const handleKeyDown = (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -121,6 +194,39 @@ const ChatInput = ({
               </div>
             )}
 
+            {/* ATTACHMENT PREVIEW */}
+            {attachments.length > 0 && (
+              <div className="mb-2 flex flex-wrap gap-2">
+                {attachments.map((file, index) => (
+                  <div
+                    key={`${file.name}-${index}`}
+                    className="flex max-w-full items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] p-2"
+                  >
+                    <FileText size={16} className="shrink-0 text-violet-400" />
+
+                    <div className="min-w-0">
+                      <p className="max-w-[180px] truncate text-xs text-slate-300">
+                        {file.name}
+                      </p>
+
+                      <p className="text-[10px] text-slate-500">
+                        {(file.size / 1024).toFixed(1)} KB
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => removeAttachment(index)}
+                      className="rounded-md p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+                      aria-label={`Remove ${file.name}`}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {/* SELECTED AGENT */}
             {selectedAgent && (
               <div className="mb-2 flex items-center gap-2">
@@ -176,6 +282,26 @@ const ChatInput = ({
                   className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white/[0.07] hover:text-violet-400 disabled:opacity-40"
                 >
                   <ImagePlus size={17} />
+                </button>
+
+                {/* ATTACHMENT UPLOAD */}
+                <input
+                  ref={attachmentInputRef}
+                  type="file"
+                  multiple
+                  accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.png,.jpg,.jpeg"
+                  className="hidden"
+                  onChange={handleAttachmentChange}
+                />
+
+                <button
+                  type="button"
+                  onClick={() => attachmentInputRef.current?.click()}
+                  disabled={loading}
+                  title="Attach files"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white/[0.07] hover:text-violet-400 disabled:opacity-40"
+                >
+                  <Paperclip size={17} />
                 </button>
 
                 {/* SELECT AGENT */}

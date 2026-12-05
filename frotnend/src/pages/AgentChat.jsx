@@ -1,4 +1,3 @@
-
 import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams, Navigate } from "react-router-dom";
@@ -39,21 +38,22 @@ const AgentChat = () => {
     approval,
   } = agentChat;
 
-  // Load this Agent's conversation
   useEffect(() => {
     if (agentId) {
       dispatch(getAgentChats(agentId));
     }
   }, [dispatch, agentId]);
 
-  const handleSendMessage = (message) => {
-    dispatch(
-      sendAgentChatMessage({
-        agentId,
-        message,
-      })
-    );
-  };
+  // Supports message + attachments
+  const handleSendMessage = (message, attachments = []) => {
+  return dispatch(
+    sendAgentChatMessage({
+      agentId,
+      message,
+      attachments,
+    })
+  ).unwrap();
+};
 
   const handleApproval = (approved) => {
     if (loading || !approval) return;
@@ -72,7 +72,6 @@ const AgentChat = () => {
     dispatch(clearAgentChat(agentId));
   };
 
-  // Invalid route parameter
   if (!agentId) {
     return <Navigate to="/agents" replace />;
   }
@@ -93,9 +92,7 @@ const AgentChat = () => {
       showAgentSelector={false}
       welcomeLabel="Your Personal AI Agent"
       welcomeTitle={`Chat with ${agent?.name || "your agent"}`}
-      welcomeDescription={
-        "Your Agent uses its own instructions, knowledge base, and assigned tools."
-      }
+      welcomeDescription="Your Agent uses its own instructions, knowledge base, and assigned tools."
     />
   );
 };

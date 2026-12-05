@@ -1,7 +1,24 @@
-
-import { Bot, User, AlertCircle } from "lucide-react";
+import { Bot, User, AlertCircle, Paperclip, FileText } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+
+// ==========================================
+// HELPERS
+// ==========================================
+
+const formatFileSize = (bytes = 0) => {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
+
+const getFileIcon = (type = "") => {
+  if (type.startsWith("image/")) return "image";
+  if (type === "application/pdf") return "pdf";
+
+  return "file";
+};
 
 // ==========================================
 // MARKDOWN COMPONENTS
@@ -145,6 +162,34 @@ const markdownComponents = {
 };
 
 // ==========================================
+// ATTACHMENT PREVIEW
+// ==========================================
+
+const AttachmentPreview = ({ file }) => {
+  const isImage = file.type?.startsWith("image/");
+
+  return (
+    <div className="flex max-w-full items-center gap-2 rounded-xl border border-white/15 bg-black/10 px-3 py-2">
+      {isImage ? (
+        <Paperclip size={16} className="shrink-0" />
+      ) : (
+        <FileText size={16} className="shrink-0" />
+      )}
+
+      <div className="min-w-0">
+        <p className="truncate text-xs font-medium">
+          {file.name || "Attachment"}
+        </p>
+
+        <p className="text-[10px] opacity-70">
+          {formatFileSize(file.size)}
+        </p>
+      </div>
+    </div>
+  );
+};
+
+// ==========================================
 // CHAT MESSAGE
 // ==========================================
 
@@ -155,6 +200,8 @@ const ChatMessage = ({ message }) => {
     typeof message.content === "string"
       ? message.content
       : JSON.stringify(message.content, null, 2);
+
+  const attachments = message.attachments || [];
 
   return (
     <div
@@ -182,19 +229,34 @@ const ChatMessage = ({ message }) => {
               : "rounded-bl-sm border border-white/[0.08] bg-[#111729] text-slate-200"
           }`}
         >
-          {isUser ? (
-            <p className="whitespace-pre-wrap break-words">
-              {messageContent}
-            </p>
-          ) : (
-            <div className="min-w-0 break-words">
-              <ReactMarkdown
-                remarkPlugins={[remarkGfm]}
-                components={markdownComponents}
-              >
-                {messageContent}
-              </ReactMarkdown>
+          {/* ATTACHMENTS */}
+          {isUser && attachments.length > 0 && (
+            <div className="mb-3 flex flex-wrap gap-2">
+              {attachments.map((file, index) => (
+                <AttachmentPreview
+                  key={`${file.name}-${index}`}
+                  file={file}
+                />
+              ))}
             </div>
+          )}
+
+          {/* MESSAGE TEXT */}
+          {messageContent && (
+            isUser ? (
+              <p className="whitespace-pre-wrap break-words">
+                {messageContent}
+              </p>
+            ) : (
+              <div className="min-w-0 break-words">
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm]}
+                  components={markdownComponents}
+                >
+                  {messageContent}
+                </ReactMarkdown>
+              </div>
+            )
           )}
         </div>
 

@@ -1,4 +1,3 @@
-
 import { createSlice } from "@reduxjs/toolkit";
 
 import {
@@ -109,8 +108,7 @@ const chatSlice = createSlice({
         state.general.loading = false;
 
         const userMessage = state.general.messages.find(
-          (message) =>
-            message.id === action.meta.requestId
+          (message) => message.id === action.meta.requestId,
         );
 
         if (userMessage) {
@@ -127,12 +125,10 @@ const chatSlice = createSlice({
 
       .addCase(sendChatMessage.rejected, (state, action) => {
         state.general.loading = false;
-        state.general.error =
-          action.payload || "Failed to send message.";
+        state.general.error = action.payload || "Failed to send message.";
 
         const userMessage = state.general.messages.find(
-          (message) =>
-            message.id === action.meta.requestId
+          (message) => message.id === action.meta.requestId,
         );
 
         if (userMessage) {
@@ -146,10 +142,7 @@ const chatSlice = createSlice({
 
     builder
       .addCase(getAgentChats.pending, (state, action) => {
-        const agentState = getAgentState(
-          state,
-          action.meta.arg
-        );
+        const agentState = getAgentState(state, action.meta.arg);
 
         agentState.historyLoading = true;
         agentState.error = null;
@@ -166,10 +159,7 @@ const chatSlice = createSlice({
       })
 
       .addCase(getAgentChats.rejected, (state, action) => {
-        const agentState = getAgentState(
-          state,
-          action.meta.arg
-        );
+        const agentState = getAgentState(state, action.meta.arg);
 
         agentState.historyLoading = false;
         agentState.error = action.payload;
@@ -181,7 +171,7 @@ const chatSlice = createSlice({
 
     builder
       .addCase(sendAgentChatMessage.pending, (state, action) => {
-        const { agentId, message } = action.meta.arg;
+        const { agentId, message = "", attachments = [] } = action.meta.arg;
 
         const agentState = getAgentState(state, agentId);
 
@@ -192,25 +182,25 @@ const chatSlice = createSlice({
           id: action.meta.requestId,
           role: "user",
           content: message.trim(),
+          attachments: attachments.map((file) => ({
+            name: file.name,
+            size: file.size,
+            type: file.type,
+          })),
           status: "sending",
         });
       })
 
       .addCase(sendAgentChatMessage.fulfilled, (state, action) => {
-        const {
-          agentId,
-          aiMessage,
-          requiresApproval,
-          approval,
-        } = action.payload;
+        const { agentId, aiMessage, requiresApproval, approval } =
+          action.payload;
 
         const agentState = getAgentState(state, agentId);
 
         agentState.loading = false;
 
         const userMessage = agentState.messages.find(
-          (message) =>
-            message.id === action.meta.requestId
+          (message) => message.id === action.meta.requestId,
         );
 
         if (userMessage) {
@@ -236,12 +226,10 @@ const chatSlice = createSlice({
         const agentState = getAgentState(state, agentId);
 
         agentState.loading = false;
-        agentState.error =
-          action.payload || "Failed to send agent message.";
+        agentState.error = action.payload || "Failed to send agent message.";
 
         const userMessage = agentState.messages.find(
-          (message) =>
-            message.id === action.meta.requestId
+          (message) => message.id === action.meta.requestId,
         );
 
         if (userMessage) {
@@ -255,22 +243,15 @@ const chatSlice = createSlice({
 
     builder
       .addCase(resumeAgentChat.pending, (state, action) => {
-        const agentState = getAgentState(
-          state,
-          action.meta.arg.agentId
-        );
+        const agentState = getAgentState(state, action.meta.arg.agentId);
 
         agentState.loading = true;
         agentState.error = null;
       })
 
       .addCase(resumeAgentChat.fulfilled, (state, action) => {
-        const {
-          agentId,
-          aiMessage,
-          requiresApproval,
-          approval,
-        } = action.payload;
+        const { agentId, aiMessage, requiresApproval, approval } =
+          action.payload;
 
         const agentState = getAgentState(state, agentId);
 
@@ -292,14 +273,10 @@ const chatSlice = createSlice({
       })
 
       .addCase(resumeAgentChat.rejected, (state, action) => {
-        const agentState = getAgentState(
-          state,
-          action.meta.arg.agentId
-        );
+        const agentState = getAgentState(state, action.meta.arg.agentId);
 
         agentState.loading = false;
-        agentState.error =
-          action.payload || "Failed to process approval.";
+        agentState.error = action.payload || "Failed to process approval.";
       });
   },
 });
