@@ -380,20 +380,15 @@ export const createAgentGraph = async (agent, userId) => {
 
 
 const chatNode = async (state) => {
-  const systemMessage = new SystemMessage(
-    createSystemPrompt(agent, selectedTools)
-  );
+  const systemMessage = new SystemMessage(systemPrompt);
 
-  // Include system prompt in token calculation
   const messagesToSend = [
     systemMessage,
     ...state.messages,
   ];
 
-  // Trim messages based on token budget
-  const trimmedMessages = await trimAgentMessages(
-    messagesToSend
-  );
+  const trimmedMessages =
+    await trimAgentMessages(messagesToSend);
 
   const response = await llmWithTools.invoke(
     trimmedMessages
