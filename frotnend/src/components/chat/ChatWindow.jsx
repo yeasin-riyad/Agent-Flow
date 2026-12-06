@@ -1,4 +1,3 @@
-
 import { useEffect, useRef } from "react";
 
 import {
@@ -21,6 +20,7 @@ const ChatWindow = ({
   error = null,
   approval = null,
   onApproval,
+  onRetry,
   onSuggestionClick,
 }) => {
   const bottomRef = useRef(null);
@@ -34,9 +34,8 @@ const ChatWindow = ({
   }, [messages, loading, approval, error]);
 
   return (
-   <div className="h-full min-h-0 overflow-y-auto">
-  <div className="mx-auto flex min-h-full w-full max-w-4xl flex-col px-4 py-6 sm:px-6">
-
+    <div className="h-full min-h-0 overflow-y-auto">
+      <div className="mx-auto flex min-h-full w-full max-w-4xl flex-col px-4 py-6 sm:px-6">
         {/* EMPTY CHAT */}
         {messages.length === 0 ? (
           <div className="flex flex-1 flex-col justify-center">
@@ -44,25 +43,24 @@ const ChatWindow = ({
           </div>
         ) : (
           <div className="flex flex-col gap-6 sm:gap-8">
-
             {/* CHAT MESSAGES */}
             {messages.map((message, index) => (
               <ChatMessage
                 key={message.id || index}
                 message={message}
+                onRetry={onRetry}
+                loading={loading}
               />
             ))}
 
             {/* AI THINKING INDICATOR */}
             {loading && (
               <div className="flex items-end gap-2.5 sm:gap-3">
-
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-violet-400/20 bg-gradient-to-br from-violet-500/15 to-blue-500/10 text-violet-300 sm:h-9 sm:w-9">
                   <Bot size={18} />
                 </div>
 
                 <div className="flex items-center gap-3 rounded-2xl rounded-bl-md border border-white/[0.08] bg-[#111729] px-4 py-3.5 shadow-lg shadow-black/10">
-
                   <div className="flex items-center gap-1">
                     <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-violet-400 [animation-delay:-0.3s]" />
                     <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-violet-400 [animation-delay:-0.15s]" />
@@ -73,10 +71,7 @@ const ChatWindow = ({
                     AgentFlow is thinking...
                   </span>
 
-                  <Sparkles
-                    size={13}
-                    className="text-violet-400"
-                  />
+                  <Sparkles size={13} className="text-violet-400" />
                 </div>
               </div>
             )}
@@ -84,7 +79,6 @@ const ChatWindow = ({
             {/* ERROR MESSAGE */}
             {error && (
               <div className="flex items-start gap-3 rounded-xl border border-red-500/20 bg-red-500/[0.06] p-3.5 sm:p-4">
-
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-500/10 text-red-400">
                   <AlertCircle size={17} />
                 </div>
@@ -106,12 +100,9 @@ const ChatWindow = ({
         {/* HUMAN APPROVAL */}
         {approval && (
           <section className="mt-6 overflow-hidden rounded-2xl border border-amber-400/20 bg-[#111729] shadow-xl shadow-black/10 sm:mt-8">
-
             {/* Approval Header */}
             <div className="border-b border-amber-400/10 bg-amber-500/[0.04] p-4 sm:p-5">
-
               <div className="flex items-start gap-3">
-
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-400/15 bg-amber-500/10 text-amber-400">
                   <ShieldCheck size={21} />
                 </div>
@@ -138,7 +129,6 @@ const ChatWindow = ({
             {/* ACTION DETAILS */}
             {approval.actions?.length > 0 && (
               <div className="space-y-3 p-4 sm:p-5">
-
                 <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.15em] text-slate-500">
                   <LockKeyhole size={12} />
                   Requested Actions
@@ -173,22 +163,12 @@ const ChatWindow = ({
 
             {/* APPROVAL ACTIONS */}
             <div className="flex flex-col-reverse gap-2 border-t border-white/[0.06] bg-white/[0.015] p-4 sm:flex-row sm:justify-end sm:p-5">
-
               {/* REJECT */}
               <button
                 type="button"
                 onClick={() => onApproval?.(false)}
                 disabled={loading}
-                className="
-                  inline-flex min-h-10 items-center justify-center gap-2
-                  rounded-xl border border-white/10 bg-white/[0.04]
-                  px-4 py-2.5 text-xs font-medium text-slate-300
-                  transition-all duration-200
-                  hover:border-red-400/20 hover:bg-red-500/10
-                  hover:text-red-400
-                  disabled:cursor-not-allowed disabled:opacity-40
-                  sm:min-w-28
-                "
+                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-xs font-medium text-slate-300 transition-all duration-200 hover:border-red-400/20 hover:bg-red-500/10 hover:text-red-400 disabled:cursor-not-allowed disabled:opacity-40 sm:min-w-28"
               >
                 <X size={15} />
                 Reject
@@ -199,17 +179,7 @@ const ChatWindow = ({
                 type="button"
                 onClick={() => onApproval?.(true)}
                 disabled={loading}
-                className="
-                  inline-flex min-h-10 items-center justify-center gap-2
-                  rounded-xl bg-gradient-to-r from-violet-600 to-blue-600
-                  px-5 py-2.5 text-xs font-semibold text-white
-                  shadow-lg shadow-violet-500/15
-                  transition-all duration-200
-                  hover:-translate-y-0.5 hover:shadow-violet-500/25
-                  disabled:cursor-not-allowed disabled:opacity-50
-                  disabled:hover:translate-y-0
-                  sm:min-w-44
-                "
+                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-lg shadow-violet-500/15 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-violet-500/25 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 sm:min-w-44"
               >
                 {loading ? (
                   <>
@@ -229,7 +199,6 @@ const ChatWindow = ({
 
         {/* AUTO SCROLL TARGET */}
         <div ref={bottomRef} className="h-px shrink-0" />
-
       </div>
     </div>
   );

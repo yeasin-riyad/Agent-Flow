@@ -169,73 +169,129 @@ const chatSlice = createSlice({
     // AGENT CHAT MESSAGE
     // ==========================================
 
-    builder
-      .addCase(sendAgentChatMessage.pending, (state, action) => {
-        const { agentId, message = "", attachments = [] } = action.meta.arg;
+    // ==========================================
+// AGENT CHAT MESSAGE
+// ==========================================
 
-        const agentState = getAgentState(state, agentId);
+builder
+  .addCase(sendAgentChatMessage.pending, (state, action) => {
+    const {
+      agentId,
+      message = "",
+      attachments = [],
+      retryMessageId,
+    } = action.meta.arg;
 
-        agentState.loading = true;
-        agentState.error = null;
+    const agentState = getAgentState(state, agentId);
 
-        agentState.messages.push({
-          id: action.meta.requestId,
-          role: "user",
-          content: message.trim(),
-          attachments: attachments.map((file) => ({
-            name: file.name,
-            size: file.size,
-            type: file.type,
-          })),
-          status: "sending",
-        });
-      })
+    agentState.loading = true;
+    agentState.error = null;
 
-      .addCase(sendAgentChatMessage.fulfilled, (state, action) => {
-        const { agentId, aiMessage, requiresApproval, approval } =
-          action.payload;
+    const attachmentMetadata = attachments.map((file) => ({
+      name: file.name,
+      size: file.size,
+      type: file.type,
+    }));
 
-        const agentState = getAgentState(state, agentId);
+    // RETRY EXISTING MESSAGE
+    if (retryMessageId) {
+      const failedMessage = agentState.messages.find(
+        (item) => item.id === retryMessageId
+      );
 
-        agentState.loading = false;
+      if (failedMessage) {
+        failedMessage.status = "sending";
+        failedMessage.error = null;
 
-        const userMessage = agentState.messages.find(
-          (message) => message.id === action.meta.requestId,
-        );
-
-        if (userMessage) {
-          userMessage.status = "sent";
+        // Preserve existing attachment metadata if files
+        // are not available in the current retry attempt.
+        if (attachmentMetadata.length > 0) {
+          failedMessage.attachments = attachmentMetadata;
         }
+      }
 
-        if (requiresApproval) {
-          agentState.approval = approval;
-          return;
-        }
+      return;
+    }
 
-        agentState.messages.push({
-          id: `${action.meta.requestId}-ai`,
-          role: "assistant",
-          content: aiMessage || "",
-          status: "sent",
-        });
-      })
+    // FIRST MESSAGE ATTEMPT
+    agentState.messages.push({
+      id: action.meta.requestId,
+      role: "user",
+      content: message.trim(),
+      attachments: attachmentMetadata,
+      status: "sending",
+      error: null,
+    });
+  })
 
-      .addCase(sendAgentChatMessage.rejected, (state, action) => {
-        const { agentId } = action.meta.arg;
+  .addCase(sendAgentChatMessage.fulfilled, (state, action) => {
+    const { agentId, retryMessageId } = action.meta.arg;
 
-        const agentState = getAgentState(state, agentId);
+    const agentState = getAgentState(state, agentId);
 
-        agentState.loading = false;
-        agentState.error = action.payload || "Failed to send agent message.";
+    agentState.loading = false;
+    agentState.error = null;
 
-        const userMessage = agentState.messages.find(
-          (message) => message.id === action.meta.requestId,
-        );
+    // Find the original message during retry
+    const userMessageId = retryMessageId || action.meta.requestId;
 
-        if (userMessage) {
-          userMessage.status = "failed";
-        }
-      });
+    const userMessage = agentState.messages.find(
+      (item) => item.id === userMessageId
+    );
+
+    if (userMessage) {
+      userMessage.status = "sent";
+      userMessage.error = null;
+
+      // Update attachment metadata from backend
+      if (action.payload.attachments?.length > 0) {
+        userMessage.attachments = action.payload.attachments;
+      }
+    }
+
+    // WAIT FOR HUMAN APPROVAL
+    if (action.payload.requiresApproval) {
+      agentState.approval = action.payload.approval;
+      return;
+    }
+
+    agentState.approval = null;
+
+    // ADD ASSISTANT RESPONSE
+    agentState.messages.push({
+      id: `assistant-${action.meta.requestId}`,
+      role: "assistant",
+      content: action.payload.aiMessage || "",
+      attachments: [],
+      status: "sent",
+    });
+  })
+
+  .addCase(sendAgentChatMessage.rejected, (state, action) => {
+    const { agentId, retryMessageId } = action.meta.arg;
+
+    const agentState = getAgentState(state, agentId);
+
+    agentState.loading = false;
+
+    const failedMessageId = retryMessageId || action.meta.requestId;
+
+    const failedMessage = agentState.messages.find(
+      (item) => item.id === failedMessageId
+    );
+
+    const errorMessage =
+      action.payload ||
+      action.error.message ||
+      "Failed to send message.";
+
+    if (failedMessage) {
+      failedMessage.status = "failed";
+      failedMessage.error = errorMessage;
+    }
+
+    agentState.error = errorMessage;
+  });
 
     // ==========================================
     // RESUME AGENT CHAT / APPROVAL

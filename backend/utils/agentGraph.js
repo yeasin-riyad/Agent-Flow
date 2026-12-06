@@ -26,6 +26,7 @@ import { getMcpTools } from "../mcp/mcpClient.js";
 
 import { createBasePrompt } from "./basePrompt.js";
 import { TOOL_PROMPTS } from "./toolPrompts.js";
+import { ATTACHMENT_PROMPT } from "./attachmentPrompt.js";
 
 // ==========================================
 // 1. ENVIRONMENT VALIDATION
@@ -65,7 +66,7 @@ const checkpointer = new MongoDBSaver({
   dbName: "langgraph",
 });
 
-const MAX_CONTEXT_TOKENS = 6000;
+const MAX_CONTEXT_TOKENS = 2500;
 
 const trimAgentMessages = async (messages) => {
   return await trimMessages(messages, {
@@ -278,9 +279,13 @@ const createSystemPrompt = (agent, selectedTools = []) => {
 
   // Gmail instructions
 
-  if (hasTool(/gmail|email/i)) {
-    additionalPrompts.push(TOOL_PROMPTS.gmail);
-  }
+ // Gmail instructions
+if (hasTool(/gmail|email/i)) {
+  additionalPrompts.push(
+        ATTACHMENT_PROMPT,
+    TOOL_PROMPTS.gmail
+  );
+}
 
   // Calendar instructions
 
@@ -423,114 +428,150 @@ const chatNode = async (state) => {
     return requiresApproval ? "approvalNode" : "tools";
   };
 
+
+  // ==========================================
+// ROUTE AFTER TOOL EXECUTION
+// ==========================================
+
+const routeAfterTools = (state) => {
+  // Find the AI message that requested the tools.
+  const lastToolCallMessage = [...state.messages]
+    .reverse()
+    .find(
+      (message) =>
+        message.getType?.() === "ai" &&
+        message.tool_calls?.length > 0
+    );
+
+  const toolCalls = lastToolCallMessage?.tool_calls || [];
+
+  // If any side-effecting tool was executed,
+  // finish without another LLM call.
+  const hasSideEffect = toolCalls.some((toolCall) =>
+    isApprovalRequired(toolCall.name)
+  );
+
+  return hasSideEffect ? END : "chatNode";
+};
+
   // ========================================
   // APPROVAL NODE
   // ========================================
 
-  const approvalNode = async (state) => {
-    const lastMessage = state.messages.at(-1);
 
-    const toolCalls = lastMessage?.tool_calls || [];
+const approvalNode = async (state) => {
+  const lastMessage = state.messages.at(-1);
+  const toolCalls = lastMessage?.tool_calls || [];
 
-    if (toolCalls.length === 0) {
-      return new Command({
-        goto: "chatNode",
-      });
-    }
-
-    const approvalRequiredTools = toolCalls.filter(
-      (toolCall) => isApprovalRequired(toolCall.name)
-    );
-
-    // Pause execution and request user approval.
-
-    const approvalResult = interrupt({
-      type: "tool_approval",
-
-      title: "Agent wants to perform an action",
-
-      agentId: String(agent._id),
-
-      agentName: agent.name,
-
-      userId: String(userId),
-
-      actions: approvalRequiredTools.map((toolCall) => ({
-        id: toolCall.id,
-        name: toolCall.name,
-        arguments: toolCall.args,
-      })),
-
-      message:
-        "Review these requested actions and approve or reject them.",
+  if (toolCalls.length === 0) {
+    return new Command({
+      goto: "chatNode",
     });
+  }
 
-    // ========================================
-    // REJECT ACTIONS
-    // ========================================
+  const approvalRequiredTools = toolCalls.filter((toolCall) =>
+    isApprovalRequired(toolCall.name)
+  );
 
-    if (approvalResult?.approved !== true) {
-      const rejectedMessages = toolCalls.map(
-        (toolCall) => {
-          return new ToolMessage({
-            tool_call_id: toolCall.id,
-
-            content: isApprovalRequired(toolCall.name)
-              ? "Action rejected by the user. The tool was not executed."
-              : "The tool execution was cancelled because another action in the same batch was rejected.",
-          });
-        }
-      );
-
-      return new Command({
-        update: {
-          messages: rejectedMessages,
-        },
-
-        goto: "chatNode",
-      });
-    }
-
-    // ========================================
-    // APPROVED ACTIONS
-    // ========================================
-
+  // No approval required: execute tools directly.
+  if (approvalRequiredTools.length === 0) {
     return new Command({
       goto: "tools",
     });
-  };
+  }
+
+  // Request user approval for sensitive actions.
+  const approvalResult = interrupt({
+    type: "tool_approval",
+    title: "Agent wants to perform an action",
+
+    agentId: String(agent._id),
+    agentName: agent.name,
+    userId: String(userId),
+
+    actions: approvalRequiredTools.map((toolCall) => ({
+      id: toolCall.id,
+      name: toolCall.name,
+      arguments: toolCall.args,
+    })),
+
+    message:
+      "Review these requested actions and approve or reject them.",
+  });
+
+  // Reject all tool calls in this batch.
+  if (approvalResult?.approved !== true) {
+    const rejectedMessages = toolCalls.map((toolCall) =>
+      new ToolMessage({
+        tool_call_id: toolCall.id,
+
+        content: isApprovalRequired(toolCall.name)
+          ? "Action rejected by the user. The tool was not executed."
+          : "The tool execution was cancelled because another action in the same batch was rejected.",
+      })
+    );
+
+    return new Command({
+      update: {
+        messages: rejectedMessages,
+      },
+      goto: "chatNode",
+    });
+  }
+
+  // User approved: execute the original tool calls.
+  return new Command({
+    goto: "tools",
+  });
+};
+
 
   // ==========================================
   // 10. BUILD LANGGRAPH WORKFLOW
   // ==========================================
 
-  const workflow = new StateGraph(MessagesAnnotation)
-    .addNode("chatNode", chatNode)
-    .addNode("approvalNode", approvalNode)
-    .addNode(
-      "tools",
-      toolNode ||
-        (async () => ({
-          messages: [],
-        }))
-    )
-    .addEdge(START, "chatNode")
-    .addConditionalEdges(
-      "chatNode",
-      routeAfterChat,
-      {
-        [END]: END,
-        tools: "tools",
-        approvalNode: "approvalNode",
-      }
-    )
-    .addEdge("tools", "chatNode");
+// ==========================================
+// BUILD LANGGRAPH WORKFLOW
+// ==========================================
 
-  // ==========================================
-  // 11. COMPILE GRAPH
-  // ==========================================
+const workflow = new StateGraph(MessagesAnnotation)
+  .addNode("chatNode", chatNode)
+  .addNode("approvalNode", approvalNode)
+  .addNode(
+    "tools",
+    toolNode ||
+      (async () => ({
+        messages: [],
+      }))
+  )
 
-  return workflow.compile({
-    checkpointer,
-  });
+  .addEdge(START, "chatNode")
+
+  .addConditionalEdges(
+    "chatNode",
+    routeAfterChat,
+    {
+      [END]: END,
+      tools: "tools",
+      approvalNode: "approvalNode",
+    }
+  )
+
+  // After tool execution, decide whether another LLM call is needed.
+  .addConditionalEdges(
+    "tools",
+    routeAfterTools,
+    {
+      [END]: END,
+      chatNode: "chatNode",
+    }
+  );
+
+// ==========================================
+// COMPILE GRAPH
+// ==========================================
+
+return workflow.compile({
+  checkpointer,
+});
 };

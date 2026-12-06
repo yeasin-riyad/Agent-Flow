@@ -1,4 +1,14 @@
-import { Bot, User, AlertCircle, Paperclip, FileText } from "lucide-react";
+
+import {
+  Bot,
+  User,
+  AlertCircle,
+  Paperclip,
+  FileText,
+  RotateCcw,
+  LoaderCircle,
+} from "lucide-react";
+
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
@@ -11,13 +21,6 @@ const formatFileSize = (bytes = 0) => {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
 
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-};
-
-const getFileIcon = (type = "") => {
-  if (type.startsWith("image/")) return "image";
-  if (type === "application/pdf") return "pdf";
-
-  return "file";
 };
 
 // ==========================================
@@ -62,21 +65,15 @@ const markdownComponents = {
   ),
 
   li: ({ children }) => (
-    <li className="pl-1 leading-7">
-      {children}
-    </li>
+    <li className="pl-1 leading-7">{children}</li>
   ),
 
   strong: ({ children }) => (
-    <strong className="font-semibold text-white">
-      {children}
-    </strong>
+    <strong className="font-semibold text-white">{children}</strong>
   ),
 
   em: ({ children }) => (
-    <em className="text-violet-300">
-      {children}
-    </em>
+    <em className="text-violet-300">{children}</em>
   ),
 
   blockquote: ({ children }) => (
@@ -118,9 +115,7 @@ const markdownComponents = {
     </a>
   ),
 
-  hr: () => (
-    <hr className="my-5 border-white/10" />
-  ),
+  hr: () => <hr className="my-5 border-white/10" />,
 
   table: ({ children }) => (
     <div className="my-4 max-w-full overflow-x-auto rounded-xl border border-white/[0.08]">
@@ -131,15 +126,11 @@ const markdownComponents = {
   ),
 
   thead: ({ children }) => (
-    <thead className="bg-white/[0.06] text-white">
-      {children}
-    </thead>
+    <thead className="bg-white/[0.06] text-white">{children}</thead>
   ),
 
   tbody: ({ children }) => (
-    <tbody className="divide-y divide-white/[0.06]">
-      {children}
-    </tbody>
+    <tbody className="divide-y divide-white/[0.06]">{children}</tbody>
   ),
 
   tr: ({ children }) => (
@@ -155,9 +146,7 @@ const markdownComponents = {
   ),
 
   td: ({ children }) => (
-    <td className="px-4 py-3 leading-6 text-slate-300">
-      {children}
-    </td>
+    <td className="px-4 py-3 leading-6 text-slate-300">{children}</td>
   ),
 };
 
@@ -193,8 +182,14 @@ const AttachmentPreview = ({ file }) => {
 // CHAT MESSAGE
 // ==========================================
 
-const ChatMessage = ({ message }) => {
+const ChatMessage = ({
+  message,
+  onRetry,
+  loading = false,
+}) => {
   const isUser = message.role === "user";
+  const isFailed = message.status === "failed";
+  const isSending = message.status === "sending";
 
   const messageContent =
     typeof message.content === "string"
@@ -202,6 +197,12 @@ const ChatMessage = ({ message }) => {
       : JSON.stringify(message.content, null, 2);
 
   const attachments = message.attachments || [];
+
+  const handleRetry = () => {
+    if (!loading && isFailed && onRetry) {
+      onRetry(message);
+    }
+  };
 
   return (
     <div
@@ -261,18 +262,37 @@ const ChatMessage = ({ message }) => {
         </div>
 
         {/* FAILED MESSAGE */}
-        {isUser && message.status === "failed" && (
-          <div className="mt-2 flex items-center justify-end gap-1 text-xs text-red-400">
-            <AlertCircle size={13} />
-            Message failed to send
+        {isUser && isFailed && (
+          <div className="mt-2 flex flex-col items-end gap-1.5">
+            <div className="flex items-center gap-1 text-xs text-red-400">
+              <AlertCircle size={13} />
+              <span>Message failed to send</span>
+            </div>
+
+            {message.error && (
+              <p className="max-w-full break-words text-right text-[11px] text-red-400/70">
+                {message.error}
+              </p>
+            )}
+
+            <button
+              type="button"
+              onClick={handleRetry}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-red-400/20 bg-red-500/[0.06] px-3 py-1.5 text-[11px] font-medium text-red-300 transition hover:border-violet-400/30 hover:bg-violet-500/10 hover:text-violet-300 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <RotateCcw size={12} />
+              Try again
+            </button>
           </div>
         )}
 
         {/* SENDING MESSAGE */}
-        {isUser && message.status === "sending" && (
-          <p className="mt-1 text-right text-[11px] text-slate-500">
+        {isUser && isSending && (
+          <div className="mt-1 flex items-center justify-end gap-1.5 text-[11px] text-slate-500">
+            <LoaderCircle size={11} className="animate-spin" />
             Sending...
-          </p>
+          </div>
         )}
       </div>
 

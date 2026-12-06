@@ -52,10 +52,15 @@ export const getAllChats = createAsyncThunk(
 // AGENT CHAT
 // ==========================================
 
+
 export const sendAgentChatMessage = createAsyncThunk(
   "chat/sendAgentMessage",
   async (
-    { agentId, message = "", attachments = [] },
+    {
+      agentId,
+      message = "",
+      attachments = [],
+    },
     { rejectWithValue }
   ) => {
     try {
@@ -79,7 +84,8 @@ export const sendAgentChatMessage = createAsyncThunk(
 
       return {
         agentId,
-        aiMessage: data.aiMessage,
+        aiMessage: data.aiMessage || "",
+        attachments: data.attachments || [],
         requiresApproval: data.requiresApproval || false,
         approval: data.approval || null,
       };
@@ -92,6 +98,7 @@ export const sendAgentChatMessage = createAsyncThunk(
     }
   }
 );
+
 
 export const getAgentChats = createAsyncThunk(
   "chat/getAgentChats",

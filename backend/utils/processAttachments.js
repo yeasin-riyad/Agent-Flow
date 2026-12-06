@@ -1,7 +1,7 @@
 
 import { extractFileContent } from "./extractFileContent.js";
 import { analyzeImage } from "./analyzeImage.js";
-import { uploadToCloudinary } from "./uploadToCloudinary.js";
+import  uploadToCloudinary  from "./uploadToCloudinary.js";
 
 const IMAGE_TYPES = [
   "image/png",

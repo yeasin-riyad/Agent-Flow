@@ -10,10 +10,7 @@ import dotenv from "dotenv";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-  encryptToken,
-  decryptToken,
-} from "../utils/tokenEncryption.js";
+import { encryptToken, decryptToken } from "../utils/tokenEncryption.js";
 import Integration from "../models/integration.model.js";
 
 // ==========================================
@@ -64,10 +61,7 @@ const successResult = (data) => ({
   content: [
     {
       type: "text",
-      text:
-        typeof data === "string"
-          ? data
-          : JSON.stringify(data, null, 2),
+      text: typeof data === "string" ? data : JSON.stringify(data, null, 2),
     },
   ],
 });
@@ -103,10 +97,7 @@ const getAuthenticatedUserId = () => {
 // 5. GOOGLE INTEGRATION
 // ==========================================
 
-const getGoogleIntegration = async (
-  service,
-  accountEmail
-) => {
+const getGoogleIntegration = async (service, accountEmail) => {
   const userId = getAuthenticatedUserId();
 
   const filter = {
@@ -125,15 +116,10 @@ const getGoogleIntegration = async (
     .sort({ connectedAt: -1 });
 
   if (!integration) {
-    throw new Error(
-      `No connected Google account found for ${service}.`
-    );
+    throw new Error(`No connected Google account found for ${service}.`);
   }
 
-  if (
-    !integration.tokens?.accessToken &&
-    !integration.tokens?.refreshToken
-  ) {
+  if (!integration.tokens?.accessToken && !integration.tokens?.refreshToken) {
     throw new Error("Google credentials are unavailable.");
   }
 
@@ -144,28 +130,18 @@ const getGoogleIntegration = async (
 // 6. GOOGLE OAUTH CLIENT
 // ==========================================
 
-const createGoogleClient = async (
-  service,
-  accountEmail
-) => {
-  const integration = await getGoogleIntegration(
-    service,
-    accountEmail
-  );
+const createGoogleClient = async (service, accountEmail) => {
+  const integration = await getGoogleIntegration(service, accountEmail);
 
   const oauth2Client = new google.auth.OAuth2(
     process.env.GOOGLE_CLIENT_ID,
     process.env.GOOGLE_CLIENT_SECRET,
-    process.env.GOOGLE_REDIRECT_URI
+    process.env.GOOGLE_REDIRECT_URI,
   );
 
-  const accessToken = decryptToken(
-    integration.tokens.accessToken
-  );
+  const accessToken = decryptToken(integration.tokens.accessToken);
 
-  const refreshToken = decryptToken(
-    integration.tokens.refreshToken
-  );
+  const refreshToken = decryptToken(integration.tokens.refreshToken);
 
   oauth2Client.setCredentials({
     access_token: accessToken,
@@ -181,21 +157,15 @@ const createGoogleClient = async (
       const updates = {};
 
       if (tokens.access_token) {
-        updates["tokens.accessToken"] = encryptToken(
-          tokens.access_token
-        );
+        updates["tokens.accessToken"] = encryptToken(tokens.access_token);
       }
 
       if (tokens.refresh_token) {
-        updates["tokens.refreshToken"] = encryptToken(
-          tokens.refresh_token
-        );
+        updates["tokens.refreshToken"] = encryptToken(tokens.refresh_token);
       }
 
       if (tokens.expiry_date) {
-        updates["tokens.expiresAt"] = new Date(
-          tokens.expiry_date
-        );
+        updates["tokens.expiresAt"] = new Date(tokens.expiry_date);
       }
 
       if (Object.keys(updates).length > 0) {
@@ -206,13 +176,13 @@ const createGoogleClient = async (
           },
           {
             $set: updates,
-          }
+          },
         );
       }
     } catch (error) {
       console.error(
         "Failed to persist refreshed Google credentials:",
-        error.message
+        error.message,
       );
     }
   });
@@ -226,6 +196,199 @@ const createGoogleClient = async (
 // ==========================================
 // 7. EMAIL HELPERS
 // ==========================================
+
+// ---------------------------------
+
+const sanitizeHeader = (value = "") => {
+  return String(value)
+    .replace(/[\r\n]/g, " ")
+    .trim();
+};
+
+
+import { fileTypeFromBuffer } from "file-type";
+
+const MAX_ATTACHMENT_SIZE = 20 * 1024 * 1024;
+
+const ALLOWED_MIME_TYPES = new Set([
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "text/plain",
+  "text/csv",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+
+const downloadCloudinaryAttachment = async (attachment) => {
+  const { name, type, url } = attachment;
+
+  if (!name || !url) {
+    throw new Error("Invalid attachment metadata.");
+  }
+
+  let parsedUrl;
+
+  try {
+    parsedUrl = new URL(url);
+  } catch {
+    throw new Error("Invalid attachment URL.");
+  }
+
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+
+  const expectedFolder = "/agentflow/chat-attachments/";
+
+  // Validate Cloudinary URL
+  if (
+    parsedUrl.protocol !== "https:" ||
+    parsedUrl.hostname !== "res.cloudinary.com" ||
+    parsedUrl.port ||
+    parsedUrl.username ||
+    parsedUrl.password ||
+    !cloudName ||
+    !parsedUrl.pathname.startsWith(`/${cloudName}/`)
+  ) {
+    throw new Error("Invalid Cloudinary attachment URL.");
+  }
+
+  // Validate expected upload folder
+  const uploadIndex = parsedUrl.pathname.indexOf("/upload/");
+
+  if (uploadIndex === -1) {
+    throw new Error("Invalid Cloudinary upload URL.");
+  }
+
+  const assetPath = parsedUrl.pathname.slice(uploadIndex + 8);
+
+  const versionIndex = assetPath.search(/v\d+\//);
+
+  if (versionIndex === -1) {
+    throw new Error("Invalid Cloudinary asset path.");
+  }
+
+  const publicPath = assetPath.slice(
+    versionIndex + assetPath.match(/^.*?v\d+\//)[0].length
+  );
+
+  if (!publicPath.startsWith("agentflow/chat-attachments/")) {
+    throw new Error("Attachment does not belong to AgentFlow uploads.");
+  }
+
+  // Download without following external redirects
+  const response = await fetch(parsedUrl, {
+    method: "GET",
+    redirect: "error",
+    signal: AbortSignal.timeout(30000),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Unable to download attachment: ${name}`);
+  }
+
+  const contentLength = Number(
+    response.headers.get("content-length") || 0
+  );
+
+  if (contentLength > MAX_ATTACHMENT_SIZE) {
+    throw new Error(`Attachment ${name} exceeds the 20 MB limit.`);
+  }
+
+  // Read actual file bytes
+  const arrayBuffer = await response.arrayBuffer();
+  const buffer = Buffer.from(arrayBuffer);
+
+  if (!buffer.length) {
+    throw new Error(`Attachment ${name} is empty.`);
+  }
+
+  if (buffer.length > MAX_ATTACHMENT_SIZE) {
+    throw new Error(`Attachment ${name} exceeds the 20 MB limit.`);
+  }
+
+  // Detect actual file type where possible
+  const detectedType = await fileTypeFromBuffer(buffer);
+
+  const actualType =
+    detectedType?.mime || type || "application/octet-stream";
+
+  if (
+    !ALLOWED_MIME_TYPES.has(actualType) ||
+    (type && type !== actualType)
+  ) {
+    throw new Error(`Unsupported or mismatched file type: ${name}`);
+  }
+
+  return {
+    name: sanitizeHeader(name),
+    type: actualType,
+    buffer,
+  };
+};
+
+
+
+const encodeMimeFilename = (filename) => {
+  return encodeURIComponent(filename)
+    .replace(/['()*]/g, (char) =>
+      `%${char.charCodeAt(0).toString(16).toUpperCase()}`
+    );
+};
+
+const createMimeMessage = ({
+  to,
+  cc = [],
+  subject,
+  body,
+  attachments = [],
+}) => {
+  const boundary = `agentflow_${Date.now()}_${crypto.randomUUID()}`;
+
+  const wrapBase64 = (buffer) => {
+    return buffer
+      .toString("base64")
+      .match(/.{1,76}/g)
+      ?.join("\r\n") || "";
+  };
+
+  const lines = [
+    `To: ${to.join(", ")}`,
+    ...(cc.length ? [`Cc: ${cc.join(", ")}`] : []),
+    `Subject: ${encodeSubject(sanitizeHeader(subject))}`,
+    "MIME-Version: 1.0",
+    `Content-Type: multipart/mixed; boundary="${boundary}"`,
+    "",
+    `--${boundary}`,
+    'Content-Type: text/plain; charset="UTF-8"',
+    "Content-Transfer-Encoding: base64",
+    "",
+    wrapBase64(Buffer.from(body, "utf8")),
+  ];
+
+  for (const attachment of attachments) {
+    const filename = encodeMimeFilename(attachment.name);
+
+    lines.push(
+      `--${boundary}`,
+      `Content-Type: ${attachment.type}`,
+      "Content-Transfer-Encoding: base64",
+      `Content-Disposition: attachment; filename*=UTF-8''${filename}`,
+      "",
+      wrapBase64(attachment.buffer)
+    );
+  }
+
+  lines.push(`--${boundary}--`, "");
+
+  const mimeMessage = lines.join("\r\n");
+
+  return Buffer.from(mimeMessage, "utf8").toString("base64url");
+};
+
+// ----------------------------------
 
 const normalizeEmails = (value) => {
   if (!value) return [];
@@ -273,10 +436,8 @@ const getEmailBody = (payload) => {
 
 const getHeader = (headers = [], name) => {
   return (
-    headers.find(
-      (header) =>
-        header.name.toLowerCase() === name.toLowerCase()
-    )?.value || ""
+    headers.find((header) => header.name.toLowerCase() === name.toLowerCase())
+      ?.value || ""
   );
 };
 
@@ -295,8 +456,7 @@ const calculateExpression = (expression) => {
   }
 
   const tokens = [];
-  const regex =
-    /\s*(?:(\d+(?:\.\d*)?|\.\d+)|(\*\*|[()+\-*/%]))/gy;
+  const regex = /\s*(?:(\d+(?:\.\d*)?|\.\d+)|(\*\*|[()+\-*/%]))/gy;
 
   let position = 0;
 
@@ -371,10 +531,7 @@ const calculateExpression = (expression) => {
       const operator = consume();
       const right = parseUnary();
 
-      if (
-        (operator === "/" || operator === "%") &&
-        right === 0
-      ) {
+      if ((operator === "/" || operator === "%") && right === 0) {
         throw new Error("Division by zero is not allowed.");
       }
 
@@ -450,7 +607,7 @@ const createMcpServer = () => {
 
         return errorResult("Web search failed.");
       }
-    }
+    },
   );
 
   // ========================================
@@ -466,27 +623,35 @@ const createMcpServer = () => {
       inputSchema: z.object({
         accountEmail: z.string().email().optional(),
 
-        to: z.union([
-          z.string().email(),
-          z.array(z.string().email()).min(1),
-        ]),
+        to: z.union([z.string().email(), z.array(z.string().email()).min(1)]),
 
-        cc: z.union([
-          z.string().email(),
-          z.array(z.string().email()),
-        ]).optional(),
+        cc: z
+          .union([z.string().email(), z.array(z.string().email())])
+          .optional(),
 
         subject: z.string().min(1).max(250),
 
         body: z.string().min(1).max(20000),
+
+        attachments: z
+          .array(
+            z.object({
+              name: z.string().min(1),
+              type: z.string().min(1),
+              url: z.string().url(),
+            }),
+          )
+          .max(10)
+          .optional()
+          .default([]),
       }),
     },
 
-    async ({ accountEmail, to, cc, subject, body }) => {
+    async ({ accountEmail, to, cc, subject, body, attachments = [] }) => {
       try {
         const { oauth2Client } = await createGoogleClient(
           "gmail",
-          accountEmail
+          accountEmail,
         );
 
         const gmail = google.gmail({
@@ -497,22 +662,18 @@ const createMcpServer = () => {
         const recipients = normalizeEmails(to);
         const ccRecipients = normalizeEmails(cc);
 
-        const headers = [
-          `To: ${recipients.join(", ")}`,
-          ...(ccRecipients.length
-            ? [`Cc: ${ccRecipients.join(", ")}`]
-            : []),
-          `Subject: ${encodeSubject(subject)}`,
-          "MIME-Version: 1.0",
-          'Content-Type: text/plain; charset="UTF-8"',
-          "Content-Transfer-Encoding: base64",
-          "",
-          Buffer.from(body, "utf8").toString("base64"),
-        ];
+        // Download actual file bytes from Cloudinary.
+        const downloadedAttachments = await Promise.all(
+          attachments.map(downloadCloudinaryAttachment),
+        );
 
-        const raw = Buffer.from(
-          headers.join("\r\n")
-        ).toString("base64url");
+        const raw = createMimeMessage({
+          to: recipients,
+          cc: ccRecipients,
+          subject,
+          body,
+          attachments: downloadedAttachments,
+        });
 
         const response = await gmail.users.messages.send({
           userId: "me",
@@ -528,15 +689,14 @@ const createMcpServer = () => {
           threadId: response.data.threadId,
           to: recipients,
           subject,
+          attachments: downloadedAttachments.map((file) => file.name),
         });
       } catch (error) {
-        console.error("Send email error:", error.message);
+        console.error("Send email error:", error);
 
-        return errorResult(
-          "Unable to send email. Check Gmail connection and permissions."
-        );
+        return errorResult(error.message || "Unable to send email.");
       }
-    }
+    },
   );
 
   // ========================================
@@ -562,7 +722,7 @@ const createMcpServer = () => {
       try {
         const { oauth2Client } = await createGoogleClient(
           "gmail",
-          accountEmail
+          accountEmail,
         );
 
         const gmail = google.gmail({
@@ -576,8 +736,7 @@ const createMcpServer = () => {
           maxResults,
         });
 
-        const messageIds =
-          listResponse.data.messages || [];
+        const messageIds = listResponse.data.messages || [];
 
         if (messageIds.length === 0) {
           return successResult({
@@ -608,7 +767,7 @@ const createMcpServer = () => {
               snippet: message.snippet,
               body: getEmailBody(message.payload).slice(0, 4000),
             };
-          })
+          }),
         );
 
         return successResult({
@@ -620,10 +779,10 @@ const createMcpServer = () => {
         console.error("Read email error:", error.message);
 
         return errorResult(
-          "Unable to read emails. Check Gmail connection and permissions."
+          "Unable to read emails. Check Gmail connection and permissions.",
         );
       }
-    }
+    },
   );
 
   // ========================================
@@ -652,7 +811,7 @@ const createMcpServer = () => {
       } catch (error) {
         return errorResult(error.message);
       }
-    }
+    },
   );
 
   // ========================================
@@ -704,13 +863,13 @@ const createMcpServer = () => {
           end <= start
         ) {
           return errorResult(
-            "Invalid event date or time. End time must be after start time."
+            "Invalid event date or time. End time must be after start time.",
           );
         }
 
         const { oauth2Client } = await createGoogleClient(
           "google_calendar",
-          accountEmail
+          accountEmail,
         );
 
         const calendar = google.calendar({
@@ -755,10 +914,10 @@ const createMcpServer = () => {
         console.error("Create event error:", error.message);
 
         return errorResult(
-          "Unable to create calendar event. Check Google Calendar connection and permissions."
+          "Unable to create calendar event. Check Google Calendar connection and permissions.",
         );
       }
-    }
+    },
   );
 
   // ========================================
@@ -782,16 +941,11 @@ const createMcpServer = () => {
       }),
     },
 
-    async ({
-      accountEmail,
-      timeMin,
-      timeMax,
-      maxResults,
-    }) => {
+    async ({ accountEmail, timeMin, timeMax, maxResults }) => {
       try {
         const { oauth2Client } = await createGoogleClient(
           "google_calendar",
-          accountEmail
+          accountEmail,
         );
 
         const calendar = google.calendar({
@@ -802,7 +956,7 @@ const createMcpServer = () => {
         const now = new Date();
 
         const defaultTimeMax = new Date(
-          now.getTime() + 7 * 24 * 60 * 60 * 1000
+          now.getTime() + 7 * 24 * 60 * 60 * 1000,
         );
 
         const response = await calendar.events.list({
@@ -819,21 +973,17 @@ const createMcpServer = () => {
           orderBy: "startTime",
         });
 
-        const events = (response.data.items || []).map(
-          (event) => ({
-            id: event.id,
-            summary: event.summary,
-            description: event.description,
-            location: event.location,
-            status: event.status,
-            start: event.start,
-            end: event.end,
-            htmlLink: event.htmlLink,
-            attendees: event.attendees?.map(
-              (attendee) => attendee.email
-            ),
-          })
-        );
+        const events = (response.data.items || []).map((event) => ({
+          id: event.id,
+          summary: event.summary,
+          description: event.description,
+          location: event.location,
+          status: event.status,
+          start: event.start,
+          end: event.end,
+          htmlLink: event.htmlLink,
+          attendees: event.attendees?.map((attendee) => attendee.email),
+        }));
 
         return successResult({
           success: true,
@@ -844,10 +994,10 @@ const createMcpServer = () => {
         console.error("Read events error:", error.message);
 
         return errorResult(
-          "Unable to read calendar events. Check Google Calendar connection and permissions."
+          "Unable to read calendar events. Check Google Calendar connection and permissions.",
         );
       }
-    }
+    },
   );
 
   return server;
@@ -868,7 +1018,6 @@ const startServer = async () => {
     }
 
     await serveStdio(createMcpServer);
-
   } catch (error) {
     console.error("MCP server startup failed:", error.message);
 
