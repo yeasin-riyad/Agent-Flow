@@ -1,15 +1,14 @@
+
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "",
+  "description": "AgentFlow Backend API",
   "main": "index.js",
-  "scripts": {
-    "dev": "nodemon index.js"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "type": "module",
+  "scripts": {
+    "dev": "nodemon server.js",
+    "start": "node server.js"
+  },
   "dependencies": {
     "@langchain/core": "^1.4.1",
     "@langchain/groq": "^1.3.1",
@@ -31,9 +30,11 @@
     "mammoth": "^1.13.0",
     "mongoose": "^9.12.1",
     "multer": "^2.5.0",
-    "nodemon": "^3.1.14",
     "pdf-parse": "^2.4.5",
     "xlsx": "^0.18.5",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
   }
 }

@@ -1,8 +1,5 @@
 
-import "dotenv/config";
 import express from "express";
-import http from "http";
-import mongoose from "mongoose";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 
@@ -13,12 +10,7 @@ import agentRoutes from "./routes/agent.routes.js";
 import chatRoutes from "./routes/chat.routes.js";
 import integrationRoutes from "./routes/integration.routes.js";
 
-import { getMcpTools, closeMcpAdapter } from "./mcp/mcpClient.js";
-
 const app = express();
-const server = http.createServer(app);
-
-const PORT = process.env.PORT || 8000;
 
 // ==========================================
 // CORS CONFIGURATION
@@ -31,22 +23,14 @@ const corsOptions = {
   allowedHeaders: ["Content-Type", "Authorization"],
 };
 
+app.use(cors(corsOptions));
+
 // ==========================================
 // MIDDLEWARE
 // ==========================================
 
-app.use(cors(corsOptions));
 app.use(express.json());
 app.use(cookieParser());
-
-// ==========================================
-// ROUTES
-// ==========================================
-
-app.use("/api/auth", authRoutes);
-app.use("/api/agents", agentRoutes);
-app.use("/api/chat", chatRoutes);
-app.use("/api/integrations", integrationRoutes);
 
 // ==========================================
 // HEALTH CHECK
@@ -60,86 +44,38 @@ app.get("/", (req, res) => {
 });
 
 // ==========================================
-// GRACEFUL SHUTDOWN
+// DATABASE CONNECTION
 // ==========================================
 
-let isShuttingDown = false;
-
-const shutdown = async (signal) => {
-  if (isShuttingDown) return;
-
-  isShuttingDown = true;
-
-  // console.log(`${signal} received. Shutting down AgentFlow...`);
-
+app.use(async (req, res, next) => {
   try {
-    // 1. Stop accepting new HTTP connections
-    await new Promise((resolve, reject) => {
-      server.close((error) => {
-        if (error) reject(error);
-        else resolve();
-      });
-    });
-
-    // console.log("HTTP server closed successfully.");
-
-    // 2. Close MCP adapter
-    await closeMcpAdapter();
-
-    // console.log("MCP adapter closed successfully.");
-
-    // 3. Disconnect MongoDB
-    await mongoose.disconnect();
-
-    // console.log("MongoDB disconnected successfully.");
-
-    process.exit(0);
-  } catch (error) {
-    console.error("Shutdown failed:", error);
-    process.exit(1);
-  }
-};
-
-process.once("SIGINT", () => shutdown("SIGINT"));
-process.once("SIGTERM", () => shutdown("SIGTERM"));
-
-// ==========================================
-// START SERVER
-// ==========================================
-
-const startServer = async () => {
-  try {
-    // 1. Connect MongoDB
     await connectDb();
-
-    console.log("MongoDB connected successfully.");
-
-    // 2. Initialize MCP tools if required at startup
-    // Uncomment if your application needs eager initialization.
-
-    // const tools = await getMcpTools();
-
-    // console.log(
-    //   "Available MCP Tools:",
-    //   tools.map((tool) => tool.name)
-    // );
-
-    // 3. Start HTTP server
-    server.listen(PORT, () => {
-      console.log(`AgentFlow server running on port ${PORT}`);
-    });
+    next();
   } catch (error) {
-    console.error("Server startup failed:", error);
-
-    try {
-      await closeMcpAdapter();
-      await mongoose.disconnect();
-    } catch (shutdownError) {
-      console.error("Cleanup failed:", shutdownError);
-    }
-
-    process.exit(1);
+    next(error);
   }
-};
+});
 
-startServer();
+// ==========================================
+// ROUTES
+// ==========================================
+
+app.use("/api/auth", authRoutes);
+app.use("/api/agents", agentRoutes);
+app.use("/api/chat", chatRoutes);
+app.use("/api/integrations", integrationRoutes);
+
+// ==========================================
+// ERROR HANDLER
+// ==========================================
+
+app.use((error, req, res, next) => {
+  console.error("API Error:", error);
+
+  res.status(error.status || 500).json({
+    success: false,
+    message: error.message || "Internal Server Error",
+  });
+});
+
+export default app;
