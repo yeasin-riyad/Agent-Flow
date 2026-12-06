@@ -70,7 +70,7 @@ const shutdown = async (signal) => {
 
   isShuttingDown = true;
 
-  console.log(`${signal} received. Shutting down AgentFlow...`);
+  // console.log(`${signal} received. Shutting down AgentFlow...`);
 
   try {
     // 1. Stop accepting new HTTP connections
@@ -81,17 +81,17 @@ const shutdown = async (signal) => {
       });
     });
 
-    console.log("HTTP server closed successfully.");
+    // console.log("HTTP server closed successfully.");
 
     // 2. Close MCP adapter
     await closeMcpAdapter();
 
-    console.log("MCP adapter closed successfully.");
+    // console.log("MCP adapter closed successfully.");
 
     // 3. Disconnect MongoDB
     await mongoose.disconnect();
 
-    console.log("MongoDB disconnected successfully.");
+    // console.log("MongoDB disconnected successfully.");
 
     process.exit(0);
   } catch (error) {

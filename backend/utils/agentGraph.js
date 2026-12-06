@@ -332,10 +332,10 @@ export const createAgentGraph = async (agent, userId) => {
 
   const availableTools = await getMcpTools(userId);
 
-  console.log(
-    "Available MCP Tools:",
-    availableTools.map((tool) => tool.name)
-  );
+  // console.log(
+  //   "Available MCP Tools:",
+  //   availableTools.map((tool) => tool.name)
+  // );
 
   // ========================================
   // SELECT AGENT ASSIGNED TOOLS
@@ -346,10 +346,10 @@ export const createAgentGraph = async (agent, userId) => {
     agent.tools || []
   );
 
-  console.log(
-    `Selected tools for ${agent.name}:`,
-    selectedTools.map((tool) => tool.name)
-  );
+  // console.log(
+  //   `Selected tools for ${agent.name}:`,
+  //   selectedTools.map((tool) => tool.name)
+  // );
 
   // ========================================
   // DYNAMIC SYSTEM PROMPT

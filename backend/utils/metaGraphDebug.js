@@ -20,13 +20,13 @@ export const metaGraphGetDebug = async (
     url.searchParams.set(key, String(value));
   }
 
-  console.log(`\n[Meta API] ${stepName}`);
-  console.log("[Meta API] Request:", {
-    endpoint: cleanEndpoint,
-    parameterNames: Object.keys(params).filter(
-      (key) => !key.toLowerCase().includes("token")
-    ),
-  });
+//   console.log(`\n[Meta API] ${stepName}`);
+//   console.log("[Meta API] Request:", {
+//     endpoint: cleanEndpoint,
+//     parameterNames: Object.keys(params).filter(
+//       (key) => !key.toLowerCase().includes("token")
+//     ),
+//   });
 
   let response;
   let responseData;
@@ -53,28 +53,28 @@ export const metaGraphGetDebug = async (
 
   const apiError = responseData?.error;
 
-  console.log(`[Meta API] ${stepName} response:`, {
-    httpStatus: response.status,
-    ok: response.ok,
-    responseKeys: Object.keys(responseData || {}),
-    hasData: Array.isArray(responseData?.data),
-    dataCount: Array.isArray(responseData?.data)
-      ? responseData.data.length
-      : undefined,
-    hasId: Boolean(responseData?.id),
-    hasName: Boolean(responseData?.name),
-    error: apiError
-      ? {
-          message: apiError.message,
-          type: apiError.type,
-          code: apiError.code,
-          errorSubcode: apiError.error_subcode,
-          errorUserTitle: apiError.error_user_title,
-          errorUserMessage: apiError.error_user_msg,
-          fbtraceId: apiError.fbtrace_id,
-        }
-      : null,
-  });
+//   console.log(`[Meta API] ${stepName} response:`, {
+//     httpStatus: response.status,
+//     ok: response.ok,
+//     responseKeys: Object.keys(responseData || {}),
+//     hasData: Array.isArray(responseData?.data),
+//     dataCount: Array.isArray(responseData?.data)
+//       ? responseData.data.length
+//       : undefined,
+//     hasId: Boolean(responseData?.id),
+//     hasName: Boolean(responseData?.name),
+//     error: apiError
+//       ? {
+//           message: apiError.message,
+//           type: apiError.type,
+//           code: apiError.code,
+//           errorSubcode: apiError.error_subcode,
+//           errorUserTitle: apiError.error_user_title,
+//           errorUserMessage: apiError.error_user_msg,
+//           fbtraceId: apiError.fbtrace_id,
+//         }
+//       : null,
+//   });
 
   if (!response.ok || apiError) {
     const error = new Error(

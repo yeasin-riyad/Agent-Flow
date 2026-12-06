@@ -535,18 +535,18 @@ export const resumeAgentChat = async (req, res) => {
     }));
 
     // 9. Debug logs
-    console.log("\n========== APPROVAL RESUME DEBUG ==========");
-    console.log("Thread ID:", threadId);
-    console.log("Checkpoint messages:", messages.length);
-    console.log("Last human message:", lastHumanMessage?.content);
-    console.log(
-      "Restored attachments:",
-      JSON.stringify(attachmentMetadata, null, 2),
-    );
-    console.log(
-      "Pending approval:",
-      JSON.stringify(pendingApproval.value, null, 2),
-    );
+    // console.log("\n========== APPROVAL RESUME DEBUG ==========");
+    // console.log("Thread ID:", threadId);
+    // console.log("Checkpoint messages:", messages.length);
+    // console.log("Last human message:", lastHumanMessage?.content);
+    // console.log(
+    //   "Restored attachments:",
+    //   JSON.stringify(attachmentMetadata, null, 2),
+    // );
+    // console.log(
+    //   "Pending approval:",
+    //   JSON.stringify(pendingApproval.value, null, 2),
+    // );
     console.log("===========================================\n");
 
     // 10. Resume the interrupted workflow
@@ -560,17 +560,17 @@ export const resumeAgentChat = async (req, res) => {
     );
 
 
-    console.log("\n========== RESUME RESULT DEBUG ==========");
-console.log(
-  "Result messages:",
-  result.messages?.map((message) => ({
-    type: message.getType?.(),
-    name: message.name,
-    content: message.content,
-    tool_call_id: message.tool_call_id,
-  }))
-);
-console.log("=========================================\n");
+//     console.log("\n========== RESUME RESULT DEBUG ==========");
+// console.log(
+//   "Result messages:",
+//   result.messages?.map((message) => ({
+//     type: message.getType?.(),
+//     name: message.name,
+//     content: message.content,
+//     tool_call_id: message.tool_call_id,
+//   }))
+// );
+// console.log("=========================================\n");
 
     // 11. Check if another approval is required
     if (result.__interrupt__?.length) {
