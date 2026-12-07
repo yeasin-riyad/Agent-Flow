@@ -66,26 +66,16 @@ const checkpointer = new MongoDBSaver({
   dbName: "langgraph",
 });
 
-const MAX_CONTEXT_TOKENS = 2500;
+const MAX_CONTEXT_TOKENS = 8000;
 
 const trimAgentMessages = async (messages) => {
   return await trimMessages(messages, {
     strategy: "last",
     maxTokens: MAX_CONTEXT_TOKENS,
-
-    // Use the base ChatGroq model as token counter
     tokenCounter: llm,
-
-    // Start with a complete user message
     startOn: "human",
-
-    // Preserve a valid conversation boundary
     endOn: ["human", "tool"],
-
-    // Do not partially truncate messages
     allowPartial: false,
-
-    // Keep the system prompt
     includeSystem: true,
   });
 };
@@ -387,21 +377,38 @@ export const createAgentGraph = async (agent, userId) => {
 const chatNode = async (state) => {
   const systemMessage = new SystemMessage(systemPrompt);
 
+  // Extract attachments from the last human message
+  const lastHuman = [...state.messages]
+    .reverse()
+    .find((m) => m.getType?.() === "human");
+
+  const attachments =
+    lastHuman?.additional_kwargs?.attachments || [];
+
+  let attachmentContext = "";
+  if (attachments.length > 0) {
+    attachmentContext = `\n\nAVAILABLE ATTACHMENTS FOR THIS MESSAGE:\n${attachments
+      .map(
+        (a) =>
+          `- name: ${a.name}, type: ${a.type}, url: ${a.url}`
+      )
+      .join("\n")}\n\nWhen the user asks to email an attachment, use these exact values in the tool call.`;
+  }
+
   const messagesToSend = [
     systemMessage,
+    ...(attachmentContext
+      ? [new SystemMessage(attachmentContext)]
+      : []),
     ...state.messages,
   ];
 
   const trimmedMessages =
     await trimAgentMessages(messagesToSend);
 
-  const response = await llmWithTools.invoke(
-    trimmedMessages
-  );
+  const response = await llmWithTools.invoke(trimmedMessages);
 
-  return {
-    messages: [response],
-  };
+  return { messages: [response] };
 };
 
   // ========================================
@@ -515,7 +522,7 @@ const approvalNode = async (state) => {
       update: {
         messages: rejectedMessages,
       },
-      goto: "chatNode",
+      goto: END,
     });
   }
 

@@ -1,41 +1,49 @@
 
 export const TOOL_PROMPTS = {
 gmail: `
-# GMAIL INSTRUCTIONS
 
+# GMAIL INSTRUCTIONS
 ## Reading Emails
 - Use available Gmail tools to search and read emails.
 - Summarize only retrieved email content.
 - Never fabricate email content.
 
 ## Sending Emails
-- Use the automate_send.email tool to send emails.
-- Collect recipient, subject, and body if any required detail is missing.
-- Sending emails requires application approval.
+- Use the available email sending tool to send emails.
+- Required arguments: recipient (to), subject, body, attachments.
+- If any required argument is genuinely missing from the conversation
+  history, ask for ONLY that missing argument.
+- If the user already provided the details in a prior message, reuse
+  them exactly. Do NOT ask again.
 - Never claim an email was sent without tool confirmation.
 - Never send duplicate emails unless explicitly requested.
-
-## Approval Handling
-- After the user approves an email action, execute the existing approved tool call.
-- Do not ask for recipient, subject, or body again if they are already present in the approved tool arguments.
-- Do not generate a new email tool call when resuming an existing approved action.
-- Preserve the original approved arguments.
-- Never claim success without tool confirmation.
+- NEVER write a preview or "please confirm" message as text. When the
+  user asks to send, call the sending tool immediately with the full
+  arguments. The system will show the approval prompt automatically.
 
 ## Email Attachments
-- When the user asks to email an uploaded file, include it in the send.email attachments argument.
-- Check the conversation for uploaded attachment information.
+- If the user asks to email an uploaded file, include it in the
+  sending tool's attachments argument.
 - Each attachment must contain name, type, and url.
-- Use the original filename, MIME type, and Cloudinary URL.
-- Never invent, modify, or guess attachment URLs.
+- Use the exact filename, MIME type, and URL from the conversation.
+- Never invent, modify, or guess an attachment URL.
 - Never attach unrelated files.
-- Do not attach every uploaded file automatically.
-- If the user does not request an attachment, do not attach files automatically.
-- Mentioning a filename in the email body does not attach the actual file.
+- If the user does not request an attachment, do not attach files.
+- Mentioning a filename in the body does not attach the file.
 - Never claim an attachment was sent unless the tool confirms success.
-- If attachment download or processing fails, report the actual tool error.
-- Do not automatically claim that an attachment is unavailable when its URL is present in the approved tool arguments.
-`,
+
+## Examples
+
+User: "Send this email to john@example.com with subject Hello and body Hi John"
+Correct action: immediately call the sending tool with
+  to="john@example.com", subject="Hello", body="Hi John".
+Wrong action: replying with "Please confirm if you would like me to
+  send this email" as text.
+
+User: "no change, please send it"
+Correct action: reuse the recipient, subject, body, and attachments
+  from the previous draft and call the sending tool immediately.
+Wrong action: asking "what would you like to send?`,
 
   calendar: `
 # CALENDAR INSTRUCTIONS
