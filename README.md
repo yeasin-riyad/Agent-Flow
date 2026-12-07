@@ -69,9 +69,7 @@ With **LangChain, LangGraph, and the Model Context Protocol (MCP)**, AgentFlow c
       <b>Chat With AI Agent</b><br/>
       <img src="docs/screenshots/chat-agent.png" alt="AgentFlow Agents" width="100%" />
     </td>
-  </tr>
 
-  <tr>
     <td align="center" width="50%">
       <b>Agent Dashboard</b><br/>
       <img src="docs/screenshots/agents-dashboard.png" alt="AgentFlow Agents" width="100%" />
@@ -81,7 +79,6 @@ With **LangChain, LangGraph, and the Model Context Protocol (MCP)**, AgentFlow c
       <b>Integrations</b><br/>
       <img src="docs/screenshots/integrations.png" alt="AgentFlow Integrations" width="100%" />
     </td>
-
   </tr>
 </table>
 
