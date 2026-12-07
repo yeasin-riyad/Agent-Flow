@@ -1,6 +1,6 @@
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { loginUser } from "@/features/auth/authThunks";
+import { demoLoginUser, loginUser } from "@/features/auth/authThunks";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Workflow, Sparkles, Bot, Zap } from "lucide-react";
@@ -21,10 +21,20 @@ const Login = () => {
     }
   };
 
+  const handleDemoLogin = async () => {
+    try {
+      await dispatch(demoLoginUser()).unwrap();
+
+      toast.success("Welcome to AgentFlow Demo!");
+      navigate("/");
+    } catch (error) {
+      toast.error(error || "Demo login failed");
+    }
+  };
+
   return (
     <div className="h-screen w-full overflow-hidden bg-[#080B16] flex items-center justify-center p-3 sm:p-5 md:p-6">
       <div className="w-full max-w-5xl h-full max-h-[720px] grid grid-cols-1 lg:grid-cols-2 overflow-hidden rounded-3xl border border-white/10 shadow-2xl">
-
         {/* BRANDING */}
         <div className="relative hidden lg:flex flex-col justify-between bg-gradient-to-br from-[#111B3D] via-[#151A3C] to-[#27114B] p-8 xl:p-10 overflow-hidden">
           <div className="absolute -top-32 -left-32 h-96 w-96 rounded-full bg-blue-500/20 blur-[100px]" />
@@ -55,8 +65,8 @@ const Login = () => {
             </h1>
 
             <p className="mt-4 text-sm xl:text-base leading-6 text-slate-300">
-              Create intelligent AI agents, connect your favorite tools,
-              and automate complex workflows — all from one platform.
+              Create intelligent AI agents, connect your favorite tools, and
+              automate complex workflows — all from one platform.
             </p>
 
             <div className="mt-6 xl:mt-8 space-y-4">
@@ -77,13 +87,11 @@ const Login = () => {
               />
             </div>
           </div>
-
         </div>
 
         {/* GOOGLE LOGIN */}
         <div className="flex flex-col items-center justify-center bg-[#0D1222] px-5 py-8 sm:px-10 sm:py-10 overflow-hidden">
           <div className="w-full max-w-md flex flex-col justify-between h-full">
-
             <div className="flex flex-col justify-center flex-1">
               <div className="mb-6 flex items-center justify-center gap-3 lg:hidden">
                 <Workflow className="h-8 w-8 text-blue-400" />
@@ -100,8 +108,8 @@ const Login = () => {
                   Sign in to AgentFlow
                 </h2>
                 <p className="mt-3 text-sm leading-6 text-slate-400">
-                  Your AI automation workspace is waiting for you.
-                  Sign in with Google to continue.
+                  Your AI automation workspace is waiting for you. Sign in with
+                  Google to continue.
                 </p>
               </div>
 
@@ -121,8 +129,23 @@ const Login = () => {
                 )}
               </Button>
 
+              <Button
+                onClick={handleDemoLogin}
+                disabled={loading}
+                variant="outline"
+                className="mt-3 h-12 w-full border-blue-500/30 bg-blue-500/10 text-blue-300 hover:bg-blue-500/20 hover:text-white"
+              >
+                <Sparkles className="mr-2 h-4 w-4" />
+                Explore Demo Account
+              </Button>
+
+              <p className="mt-2 text-center text-xs text-slate-500">
+                No signup required. Explore AgentFlow instantly.
+              </p>
+
               <p className="mt-5 text-center text-[11px] leading-5 text-slate-500">
-                By continuing, you agree to our Terms of Service and Privacy Policy.
+                By continuing, you agree to our Terms of Service and Privacy
+                Policy.
               </p>
             </div>
 
@@ -136,7 +159,9 @@ const Login = () => {
               </p>
               <p className="mt-2 text-[11px] text-slate-400">
                 Made with <span className="text-red-400">♥</span> by{" "}
-                <span className="font-semibold text-blue-400">Yeasin Riyad</span>
+                <span className="font-semibold text-blue-400">
+                  Yeasin Riyad
+                </span>
               </p>
             </div>
           </div>
@@ -162,10 +187,22 @@ const Feature = ({ icon, title, description }) => (
 // Google icon
 const GoogleIcon = () => (
   <svg viewBox="0 0 48 48" className="mr-3 h-5 w-5">
-    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.76 7.18l7.73 6C44.42 37.91 46.98 31.71 46.98 24.55z"/>
-    <path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.93 23.93 0 0 0 0 24c0 3.86.92 7.5 2.56 10.78l7.97-6.19z"/>
-    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.92 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+    <path
+      fill="#EA4335"
+      d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+    />
+    <path
+      fill="#4285F4"
+      d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.76 7.18l7.73 6C44.42 37.91 46.98 31.71 46.98 24.55z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.93 23.93 0 0 0 0 24c0 3.86.92 7.5 2.56 10.78l7.97-6.19z"
+    />
+    <path
+      fill="#34A853"
+      d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.92 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+    />
   </svg>
 );
 

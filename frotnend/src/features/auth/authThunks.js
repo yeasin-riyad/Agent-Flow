@@ -79,3 +79,20 @@ export const getCurrentUser = createAsyncThunk(
     }
   }
 );
+
+
+
+export const demoLoginUser = createAsyncThunk(
+  "auth/demoLogin",
+  async (_, { rejectWithValue }) => {
+    try {
+      const { data } = await api.post("/api/auth/demo-login");
+
+      return data.user;
+    } catch (error) {
+      return rejectWithValue(
+        error.response?.data?.message || "Demo login failed"
+      );
+    }
+  }
+);

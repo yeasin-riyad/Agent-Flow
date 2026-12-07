@@ -1,10 +1,10 @@
-
 import { createSlice } from "@reduxjs/toolkit";
 
 import {
   loginUser,
   logoutUser,
   getCurrentUser,
+  demoLoginUser,
 } from "./authThunks";
 
 const initialState = {
@@ -43,6 +43,21 @@ const authSlice = createSlice({
         state.loading = false;
         state.error = action.payload;
         state.initialized = true;
+      })
+
+      //Demo Login
+      .addCase(demoLoginUser.fulfilled, (state, action) => {
+        state.loading = false;
+        state.user = action.payload;
+        state.isAuthenticated = true;
+      })
+      .addCase(demoLoginUser.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(demoLoginUser.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload;
       })
 
       // LOGOUT

@@ -150,7 +150,7 @@ const Agents = () => {
                 <span>YOUR WORKSPACE</span>
               </div>
 
-              <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+              <h1 className="text-3xl font-bold tracking-tight sm:text-4xl text-slate-500">
                 My Agents
               </h1>
 
