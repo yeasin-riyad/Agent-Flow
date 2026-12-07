@@ -177,12 +177,12 @@ const Agents = () => {
           </div>
 
           {/* STATISTICS */}
-          <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3 text-slate-400">
             {/* TOTAL */}
             <div className="rounded-2xl border border-white/[0.08] bg-[#0D1222] p-5">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-slate-400">Total Agents</p>
+                  <p className="text-sm ">Total Agents</p>
                   <h2 className="mt-2 text-3xl font-bold tabular-nums">
                     {agents.length}
                   </h2>

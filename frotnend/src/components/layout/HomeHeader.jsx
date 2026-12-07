@@ -6,9 +6,9 @@ import {
   Workflow,
   Menu,
   X,
-  LayoutDashboard,
-  UserRound,
-  CreditCard,
+  // LayoutDashboard,
+  // UserRound,
+  // CreditCard,
   LogOut,
   Bot,
   Plus,
@@ -57,7 +57,7 @@ const HomeHeader = () => {
       title: "WORKSPACE",
       items: [
         { name: "Home", path: "/", icon: MessageSquare },
-        { name: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
+        // { name: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
       ],
     },
     {
@@ -71,8 +71,8 @@ const HomeHeader = () => {
       title: "PREFERENCES",
       items: [
         { name: "Integrations", path: "/integrations", icon: Settings2 },
-        { name: "Profile", path: "/profile", icon: UserRound },
-        { name: "Billing", path: "/billing", icon: CreditCard },
+        // { name: "Profile", path: "/profile", icon: UserRound },
+        // { name: "Billing", path: "/billing", icon: CreditCard },
       ],
     },
   ];

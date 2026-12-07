@@ -112,7 +112,7 @@ const CreateAgent = () => {
         })
       ).unwrap();
 
-      navigate(`/agents/${newAgent._id}`);
+      navigate(`/agents/${newAgent._id}/chat`);
     } catch (err) {
       setError(
         typeof err === "string"
