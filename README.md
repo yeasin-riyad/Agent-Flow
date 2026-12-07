@@ -46,41 +46,42 @@ With **LangChain, LangGraph, and the Model Context Protocol (MCP)**, AgentFlow c
 - 🎨 **Modern Dashboard UI** — Clean dashboard experience powered by Shadcn UI.
 - ⚡ **State Management** — Predictable application state using Redux Toolkit.
 
+
 ## 🖼️ Screenshots
 
 <table>
   <tr>
     <td align="center" width="50%">
       <b>Login Page</b><br/>
-      <img src="docs/screenshots/login.png" alt="AgentFlow Dashboard" width="100%" />
+      <img src="docs/screenshots/login.png" alt="AgentFlow Login Page" width="100%" />
     </td>
     <td align="center" width="50%">
-      <b>AI Chat</b><br/>
-      <img src="docs/screenshots/home.png" alt="AgentFlow AI Chat" width="100%" />
+      <b>Home Dashboard</b><br/>
+      <img src="docs/screenshots/home.png" alt="AgentFlow Home Dashboard" width="100%" />
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
       <b>Create AI Agent</b><br/>
-      <img src="docs/screenshots/create-agent.png" alt="AgentFlow Agents" width="100%" />
+      <img src="docs/screenshots/create-agent.png" alt="AgentFlow Create AI Agent" width="100%" />
     </td>
-
     <td align="center" width="50%">
       <b>Chat With AI Agent</b><br/>
-      <img src="docs/screenshots/chat-agent.png" alt="AgentFlow Agents" width="100%" />
+      <img src="docs/screenshots/chat-agent.png" alt="AgentFlow AI Agent Chat" width="100%" />
     </td>
-
+  </tr>
+  <tr>
     <td align="center" width="50%">
       <b>Agent Dashboard</b><br/>
-      <img src="docs/screenshots/agents-dashboard.png" alt="AgentFlow Agents" width="100%" />
+      <img src="docs/screenshots/agents-dashboard.png" alt="AgentFlow Agents Dashboard" width="100%" />
     </td>
-
     <td align="center" width="50%">
       <b>Integrations</b><br/>
       <img src="docs/screenshots/integrations.png" alt="AgentFlow Integrations" width="100%" />
     </td>
   </tr>
 </table>
+
 
 ## 🛠️ Tech Stack
 
@@ -179,8 +180,8 @@ Make sure you have installed:
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/AgentFlow.git
-cd AgentFlow
+git clone https://github.com/yeasin-riyad/Agent-Flow.git
+cd Agent-Flow
 ```
 
 ### 2. Install dependencies
@@ -319,7 +320,7 @@ This project is currently not associated with a specified license. Add a `LICENS
 
 **Md. Yeasin Mazumder**
 
-- GitHub: [@YOUR_USERNAME](https://github.com/YOUR_USERNAME)
+- GitHub: (https://github.com/yeasin-riyad)
 - Email: mazumderyeasin98@gmail.com
 
 ---
